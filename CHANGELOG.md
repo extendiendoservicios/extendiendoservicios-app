@@ -7,6 +7,24 @@ y este proyecto sigue [Versionado Semántico](https://semver.org/lang/es/) (ADR-
 
 ## [Sin publicar]
 
+## [0.39.0] - 2026-11-30
+
+Agenda personal con «Compartir con la agenda de…» (P40), Notas plegable (P38.3) y menú de colores en columnas (P39.4). Migración 0095.
+
+### Agregado
+
+- Agenda: cada dueño y cada administrador tiene su propia agenda, con eventos, Nuevos y Notas. Nadie más la ve. La Lista de empleados sigue siendo compartida. Lo que ya estaba cargado queda en la agenda de quien lo creó.
+- Agenda: «Compartir con la agenda de…» en notas, eventos y Nuevos. Es el mismo elemento en todas las agendas, así que lo que cambia uno lo ven todos. Quien lo recibe puede editarlo y marcarlo como resuelto, y tiene «Quitar de mi agenda». Solo quien lo creó puede eliminarlo. Un ícono indica «Compartido con…» o «De…».
+- Agenda: el bloque de Notas se pliega con una flechita, como la Lista de empleados. Plegado, «Agregar» lo despliega.
+
+### Cambiado
+
+- Agenda: el subtítulo pasa a ser «Mi agenda personal».
+
+### Corregido
+
+- El menú «Cambiar color» del calendario del cliente, el cronograma semanal y el calendario del empleado ya no se sale de la pantalla con los 32 colores. Va en dos columnas cuando hay lugar y, si no, en una sola que se puede desplazar.
+
 ## [0.38.0] - 2026-11-30
 
 Agenda con detalle de jornada y paneles plegables (P38) y paleta de 32 colores en clientes y calendarios (P39). Migración 0094.
