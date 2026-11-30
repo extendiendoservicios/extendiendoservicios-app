@@ -27,7 +27,8 @@ import {
   CALENDAR_NOTE_MAX_LENGTH,
   type CalendarNote,
 } from '@/api/employeeCalendarNotes'
-import { CLIENT_COLORS } from '@/features/planning/clientColors'
+import { ClientColorPicker } from '@/features/clients/components/ClientColorPicker'
+import { ClientColorMenuItems } from '@/features/planning/components/ClientColorMenuItems'
 import { formatDateOnly } from '@/features/settings/dateOnly'
 import { checkNoteBody } from '@/features/employees/calendarNotes'
 import {
@@ -123,42 +124,13 @@ function CalendarNoteDialog({
         </Field>
         <Field>
           <FieldLabel>Color (opcional)</FieldLabel>
-          <div
-            role="radiogroup"
-            aria-label="Color de la observación"
-            className="flex flex-wrap gap-2"
-          >
-            <button
-              type="button"
-              role="radio"
-              aria-checked={color == null}
-              className={`rounded-md border px-2 py-1 text-[12px] ${
-                color == null
-                  ? 'border-primary ring-2 ring-ring'
-                  : 'border-border'
-              }`}
-              onClick={() => setColor(null)}
-            >
-              Sin color
-            </button>
-            {CLIENT_COLORS.map((option) => (
-              <button
-                key={option.index}
-                type="button"
-                role="radio"
-                aria-checked={color === option.index}
-                aria-label={option.name}
-                title={option.name}
-                className={`size-7 rounded-full border-2 ${
-                  color === option.index
-                    ? 'border-text ring-2 ring-ring'
-                    : 'border-transparent'
-                }`}
-                style={{ backgroundColor: option.hex }}
-                onClick={() => setColor(option.index)}
-              />
-            ))}
-          </div>
+          <ClientColorPicker
+            id="calendar-note-color"
+            ariaLabel="Color de la observación"
+            value={color}
+            onChange={setColor}
+            onClear={() => setColor(null)}
+          />
         </Field>
         <DialogFooter>
           <Button
@@ -319,20 +291,10 @@ function CalendarNoteCell({
               >
                 Sin color
               </DropdownMenuItem>
-              {CLIENT_COLORS.map((option) => (
-                <DropdownMenuItem
-                  key={option.index}
-                  disabled={option.index === note.color}
-                  onSelect={() => void changeColor(option.index)}
-                >
-                  <span
-                    aria-hidden
-                    className="inline-block size-3 rounded-full"
-                    style={{ backgroundColor: option.hex }}
-                  />
-                  {option.name}
-                </DropdownMenuItem>
-              ))}
+              <ClientColorMenuItems
+                currentIndex={note.color}
+                onPick={(index) => void changeColor(index)}
+              />
             </DropdownMenuSubContent>
           </DropdownMenuSub>
           <DropdownMenuSeparator />

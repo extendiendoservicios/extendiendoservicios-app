@@ -105,7 +105,7 @@ export function blocksFromPattern(rows: FixedPatternRow[]): WeekBoardBlock[] {
 export interface BoardBlockClient {
   clientId: string
   clientName: string
-  /** Índice 0–11 del color del cliente. */
+  /** Índice 0–31 del color del cliente. */
   calendarColor: number | null
 }
 

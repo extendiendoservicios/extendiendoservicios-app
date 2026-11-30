@@ -1,6 +1,5 @@
 import { toast } from 'sonner'
 import {
-  DropdownMenuItem,
   DropdownMenuSub,
   DropdownMenuSubContent,
   DropdownMenuSubTrigger,
@@ -17,6 +16,7 @@ import {
 import { isApiError } from '@/api/errors'
 import { useAuth } from '@/features/auth/AuthProvider'
 import { CLIENT_COLORS } from '@/features/planning/clientColors'
+import { ClientColorMenuItems } from './ClientColorMenuItems'
 import { useSetClientCalendarColorMutation } from '@/features/planning/queries'
 
 /**
@@ -48,22 +48,12 @@ function ClientColorSubmenu({
     <DropdownMenuSub>
       <DropdownMenuSubTrigger>Cambiar color del cliente</DropdownMenuSubTrigger>
       <DropdownMenuSubContent>
-        {CLIENT_COLORS.map((color) => (
-          <DropdownMenuItem
-            key={color.index}
-            disabled={color.index === (currentIndex ?? 0)}
-            onSelect={() =>
-              onRequest({ clientId, clientName, colorIndex: color.index })
-            }
-          >
-            <span
-              aria-hidden
-              className="inline-block size-3 rounded-full"
-              style={{ backgroundColor: color.hex }}
-            />
-            {color.name}
-          </DropdownMenuItem>
-        ))}
+        <ClientColorMenuItems
+          currentIndex={currentIndex ?? 0}
+          onPick={(colorIndex) =>
+            onRequest({ clientId, clientName, colorIndex })
+          }
+        />
       </DropdownMenuSubContent>
     </DropdownMenuSub>
   )

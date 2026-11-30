@@ -169,7 +169,7 @@ describe('Cronograma semanal: color único del cliente (D-05)', () => {
     const sub = screen
       .getAllByRole('menu')
       .find((menu) => menu !== main) as HTMLElement
-    fireEvent.click(within(sub).getByRole('menuitem', { name: /Naranja/ }))
+    fireEvent.click(within(sub).getByRole('menuitem', { name: /^Naranja$/ }))
 
     const dialog = await screen.findByRole('dialog')
     expect(dialog).toHaveTextContent(

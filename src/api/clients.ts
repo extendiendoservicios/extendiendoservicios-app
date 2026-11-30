@@ -226,7 +226,7 @@ export interface ClientDetail {
   notes: string | null
   /** Ruta de la foto en `client-photos` (AJ2-06), o `null`. */
   photoPath: string | null
-  /** P24.8: color en el calendario (0–11). */
+  /** P24.8: color en el calendario (0–31). */
   calendarColor: number
   /** OD-20: categoría (opcional). */
   categoryId: string | null
@@ -279,7 +279,7 @@ export interface ClientFormInput {
   longitude: number | null
   status: ClientStatus
   notes: string | null
-  /** P24.8: 0–11. En el alta, `undefined` deja el valor que asigna la base. */
+  /** P24.8: 0–31. En el alta, `undefined` deja el valor que asigna la base. */
   calendarColor?: number
   /** OD-20: `null` = sin categoría; `undefined` no la toca. */
   categoryId?: string | null
@@ -378,7 +378,7 @@ export async function setClientStatus(
 
 /**
  * P31.3 (D-05): el color del cliente es la única fuente del color en todos los
- * calendarios. Solo toca `calendar_color` (0–11); el servidor deja cambiarlo a
+ * calendarios. Solo toca `calendar_color` (0–31); el servidor deja cambiarlo a
  * dueño y administradores (RLS de `clients`).
  */
 export async function setClientCalendarColor(

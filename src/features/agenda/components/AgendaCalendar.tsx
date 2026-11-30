@@ -18,6 +18,8 @@ interface AgendaCalendarProps {
   /** Hoy (`YYYY-MM-DD`), para resaltar el número. */
   today: string
   onOpenDay: (date: string) => void
+  /** Día mostrado en el panel «Detalle de jornada» (P38): queda marcado. */
+  selectedDate?: string | null
 }
 
 /** Un evento como bloquecito de la celda, con su borde y relleno (AG-04). */
@@ -39,7 +41,12 @@ function EventBlock({ item }: { item: AgendaItem }) {
  * cada celda muestra sus eventos como bloques con «+N» si no entran. Tocar
  * una celda abre el popup del día.
  */
-function AgendaCalendar({ weeks, today, onOpenDay }: AgendaCalendarProps) {
+function AgendaCalendar({
+  weeks,
+  today,
+  onOpenDay,
+  selectedDate = null,
+}: AgendaCalendarProps) {
   return (
     <div
       role="grid"
@@ -68,11 +75,13 @@ function AgendaCalendar({ weeks, today, onOpenDay }: AgendaCalendarProps) {
               key={day.date}
               type="button"
               role="gridcell"
+              aria-selected={day.date === selectedDate}
               onClick={() => onOpenDay(day.date)}
               aria-label={`${day.dayNumber}${day.holidayName ? `, feriado: ${day.holidayName}` : ''}, ${day.events.length} ${day.events.length === 1 ? 'evento' : 'eventos'}`}
               className={cn(
                 'flex min-h-24 flex-col items-stretch gap-1 border-r border-border p-1.5 text-left outline-none last:border-r-0 hover:bg-bg focus-visible:ring-3 focus-visible:ring-ring',
                 !day.isCurrentMonth && 'bg-bg/60 opacity-50',
+                day.date === selectedDate && 'ring-2 ring-primary ring-inset',
               )}
             >
               <span

@@ -7,6 +7,22 @@ y este proyecto sigue [Versionado Semántico](https://semver.org/lang/es/) (ADR-
 
 ## [Sin publicar]
 
+## [0.38.0] - 2026-11-30
+
+Agenda con detalle de jornada y paneles plegables (P38) y paleta de 32 colores en clientes y calendarios (P39). Migración 0094.
+
+### Agregado
+
+- Agenda: panel nuevo «Detalle de jornada» a la izquierda del calendario. Muestra los eventos del día, con el mismo menú que el detalle del día, y tiene su propio selector de fechas (día anterior, día siguiente, calendario y «Hoy»). Al tocar un día del calendario, el panel pasa a ese día y el día queda marcado.
+- Agenda: el panel de la izquierda (Detalle de jornada) y el de la derecha (Notas, Lista de empleados y Calculadora) se pliegan a una tira angosta, como la barra lateral de secciones, y cada usuario los encuentra como los dejó. En pantallas de menos de 1440 px queda uno solo desplegado a la vez.
+- Clientes y calendarios: la paleta suma los 20 colores de la Agenda, saturados y pasteles, a los 12 de siempre (32 en total). El selector los muestra en dos grupos, «Clásicos» y «Agenda». Vale para el color del cliente en todos los calendarios, cronogramas, leyendas, impresiones y el mapa, y para el color de las observaciones del calendario del empleado. Ningún cliente cambia de color.
+
+### Cambiado
+
+- Agenda: Notas pasa arriba de la Lista de empleados. La lista se pliega con una flechita junto al botón «WhatsApp», que sigue copiando el parte con la lista plegada, y la calculadora sube.
+- Agenda: con el panel de la izquierda plegado, al tocar un día se abre el detalle del día como antes. En los títulos de Nuevos, los días se abrevian (Lun, Mar…) cuando no entran.
+- Los clientes nuevos reciben el color menos usado entre los 32.
+
 ## [0.37.0] - 2026-11-28
 
 Agenda, la pizarra mensual de la dirección (P37). Migraciones 0092 y 0093.

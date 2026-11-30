@@ -24,6 +24,19 @@ describe('clientFormSchema', () => {
     notes: '',
   }
 
+  it('el color del calendario acepta 0 a 31 y rechaza 32 o -1', () => {
+    for (const calendarColor of [0, 11, 31]) {
+      expect(
+        clientFormSchema.safeParse({ ...baseValues, calendarColor }).success,
+      ).toBe(true)
+    }
+    for (const calendarColor of [32, -1]) {
+      expect(
+        clientFormSchema.safeParse({ ...baseValues, calendarColor }).success,
+      ).toBe(false)
+    }
+  })
+
   it('acepta un cliente válido sin CUIT', () => {
     const result = clientFormSchema.safeParse(baseValues)
     expect(result.success).toBe(true)

@@ -38,7 +38,7 @@ export interface CronogramaShift {
   end: string
   /** Nombre de la sede en mayúsculas. */
   site: string
-  /** Índice 0–11 del color del cliente (P24.8); `null` si no tiene. */
+  /** Índice 0–31 del color del cliente (P24.8); `null` si no tiene. */
   colorIndex: number | null
 }
 
@@ -46,7 +46,7 @@ export interface CronogramaShift {
 export interface CronogramaNote {
   id: string
   body: string
-  /** Índice 0–11 del color; `null` si no tiene. */
+  /** Índice 0–31 del color; `null` si no tiene. */
   colorIndex: number | null
 }
 

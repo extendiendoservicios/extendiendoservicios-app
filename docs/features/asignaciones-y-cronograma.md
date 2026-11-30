@@ -369,7 +369,7 @@ persona en `localStorage` (clave `es.planning.colorBy`, con `try/catch`); el
 valor por defecto es «Estado», que se ve igual que antes.
 
 - **Modo Cliente:** cada turno toma fondo y texto del color de su cliente
-  (`clients.calendar_color`, 0–11, llega como `client_calendar_color` en
+  (`clients.calendar_color`, 0–31, llega como `client_calendar_color` en
   `v_shifts_board` y `v_assignments_board`). El estado pasa a un puntito a la
   izquierda con el color del estado; el cancelado sigue tachado y el nombre del
   estado queda en `sr-only`. Debajo, la leyenda «Estado (puntito)».

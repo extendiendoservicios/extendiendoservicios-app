@@ -1,45 +1,108 @@
 import { describe, expect, it } from 'vitest'
-import { CLIENT_COLORS, clientChipColors, getClientColor } from './clientColors'
-
-function luminance(hex: string): number {
-  const [r, g, b] = [1, 3, 5].map((i) => {
-    const c = parseInt(hex.slice(i, i + 2), 16) / 255
-    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4
-  }) as [number, number, number]
-  return 0.2126 * r + 0.7152 * g + 0.0722 * b
-}
-
-function contrast(a: string, b: string): number {
-  const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x) as [
-    number,
-    number,
-  ]
-  return (hi + 0.05) / (lo + 0.05)
-}
+import { AGENDA_COLORS } from '@/features/agenda/agendaColors'
+import {
+  CLIENT_COLORS,
+  CLIENT_COLOR_COUNT,
+  CLIENT_COLOR_GROUPS,
+  MIN_DOT_CONTRAST,
+  MIN_TEXT_CONTRAST,
+  chipContrast,
+  clientChipColors,
+  getClientColor,
+} from './clientColors'
 
 describe('paleta de colores por cliente', () => {
-  it('tiene 12 colores con índices 0 a 11, nombres y tonos únicos', () => {
-    expect(CLIENT_COLORS).toHaveLength(12)
-    expect(CLIENT_COLORS.map((c) => c.index)).toEqual([
-      0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11,
-    ])
-    expect(new Set(CLIENT_COLORS.map((c) => c.hex)).size).toBe(12)
-    expect(new Set(CLIENT_COLORS.map((c) => c.name)).size).toBe(12)
+  it('tiene 32 colores con índices 0 a 31, nombres y tonos únicos', () => {
+    expect(CLIENT_COLOR_COUNT).toBe(32)
+    expect(CLIENT_COLORS).toHaveLength(32)
+    expect(CLIENT_COLORS.map((c) => c.index)).toEqual(
+      Array.from({ length: 32 }, (_, i) => i),
+    )
+    expect(new Set(CLIENT_COLORS.map((c) => c.hex)).size).toBe(32)
+    expect(new Set(CLIENT_COLORS.map((c) => c.name)).size).toBe(32)
   })
 
-  it('el texto sobre el fondo del chip cumple contraste AA (4,5:1) en los 12', () => {
+  it('los 12 clásicos no cambiaron', () => {
+    expect(CLIENT_COLORS.slice(0, 12).map((c) => c.hex)).toEqual([
+      '#3f6fd8',
+      '#8a56c4',
+      '#e07b22',
+      '#d2477f',
+      '#6f9a1f',
+      '#1f9bc9',
+      '#b8921a',
+      '#9a6b3f',
+      '#4a4fb8',
+      '#5f7388',
+      '#1d9a8f',
+      '#e0679a',
+    ])
+    expect(clientChipColors(0)).toEqual({
+      background: '#e0e8f9',
+      color: '#274586',
+      dot: '#3f6fd8',
+    })
+  })
+
+  it('los índices 12 a 31 son los 20 de la Agenda, en su orden', () => {
+    expect(CLIENT_COLORS.slice(12).map((c) => c.hex)).toEqual(
+      AGENDA_COLORS.map((c) => c.hex),
+    )
+  })
+
+  it('los nombres repetidos con los clásicos llevan «vivo» o «pastel»', () => {
+    const names = CLIENT_COLORS.slice(12).map((c) => c.name)
+    expect(names).toEqual([
+      'Rojo',
+      'Azul vivo',
+      'Amarillo',
+      'Verde',
+      'Naranja vivo',
+      'Lila',
+      'Rosa vivo',
+      'Celeste vivo',
+      'Violeta vivo',
+      'Turquesa vivo',
+      'Rojo pastel',
+      'Azul pastel',
+      'Amarillo pastel',
+      'Verde pastel',
+      'Naranja pastel',
+      'Lila pastel',
+      'Rosa pastel',
+      'Celeste pastel',
+      'Violeta pastel',
+      'Turquesa pastel',
+    ])
+  })
+
+  it('los grupos son «Clásicos» (12) y «Agenda» (20)', () => {
+    expect(CLIENT_COLOR_GROUPS.map((g) => [g.title, g.colors.length])).toEqual([
+      ['Clásicos', 12],
+      ['Agenda', 20],
+    ])
+  })
+
+  it('texto y puntito del chip cumplen AA con los 32 colores', () => {
     for (const color of CLIENT_COLORS) {
       const chip = clientChipColors(color.index)
       expect(chip, color.name).not.toBeNull()
       expect(
-        contrast(chip!.color, chip!.background),
-        color.name,
-      ).toBeGreaterThanOrEqual(4.5)
+        chipContrast(chip!.color, chip!.background),
+        `texto de ${color.name}`,
+      ).toBeGreaterThanOrEqual(MIN_TEXT_CONTRAST)
+      // Los clásicos no se tocan: su puntito es el tono base de siempre.
+      if (color.index >= 12) {
+        expect(
+          chipContrast(chip!.dot, chip!.background),
+          `puntito de ${color.name}`,
+        ).toBeGreaterThanOrEqual(MIN_DOT_CONTRAST)
+      }
     }
   })
 
   it('devuelve null para un índice inválido o ausente', () => {
-    expect(getClientColor(12)).toBeNull()
+    expect(getClientColor(32)).toBeNull()
     expect(clientChipColors(null)).toBeNull()
     expect(clientChipColors(undefined)).toBeNull()
   })

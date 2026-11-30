@@ -4,7 +4,7 @@ import { fromPostgrestError } from './errors'
 /**
  * `src/api/employeeCalendarNotes.ts` (P31.3, D-08): observaciones del
  * calendario del mes de un empleado (0088). Una celda de texto en un día, con
- * color opcional (0–11, la misma paleta de los clientes). Solo dueño y
+ * color opcional (0–31, la misma paleta de los clientes). Solo dueño y
  * administradores. Varias por día. El borrado es lógico.
  *
  * Códigos de error (`hint`): `FORBIDDEN`, `EMPLOYEE_NOT_FOUND`, `INVALID_DATE`,
@@ -21,7 +21,7 @@ export interface CalendarNote {
   /** `YYYY-MM-DD`. */
   date: string
   body: string
-  /** Índice 0–11 del color, o `null` si no tiene. */
+  /** Índice 0–31 del color, o `null` si no tiene. */
   color: number | null
   createdAt: string
   createdByName: string | null
