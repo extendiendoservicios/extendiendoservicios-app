@@ -269,7 +269,7 @@ describe('D-05: «Cambiar color del cliente» en el menú de la tarjeta del mes'
     const sub = screen
       .getAllByRole('menu')
       .find((menu) => menu !== main) as HTMLElement
-    fireEvent.click(within(sub).getByRole('menuitem', { name: /Naranja/ }))
+    fireEvent.click(within(sub).getByRole('menuitem', { name: /^Naranja$/ }))
 
     const dialog = await screen.findByRole('dialog')
     expect(dialog).toHaveTextContent(
@@ -555,7 +555,7 @@ describe('D-08: observaciones del día', () => {
     const sub = screen
       .getAllByRole('menu')
       .find((menu) => menu !== main) as HTMLElement
-    fireEvent.click(within(sub).getByRole('menuitem', { name: /Celeste/ }))
+    fireEvent.click(within(sub).getByRole('menuitem', { name: /^Celeste$/ }))
     await waitFor(() => expect(saveNote).toHaveBeenCalledTimes(1))
     expect(saveNote).toHaveBeenCalledWith({
       noteId: 'n1',

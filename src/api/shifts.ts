@@ -58,7 +58,7 @@ export interface ShiftListRow {
   id: string
   clientId: string
   clientName: string
-  /** P24.8: color del cliente en el calendario (0–11), `clients.calendar_color`. */
+  /** P24.8: color del cliente en el calendario (0–31), `clients.calendar_color`. */
   clientCalendarColor?: number | null
   siteId: string
   siteName: string

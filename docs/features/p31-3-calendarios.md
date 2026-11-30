@@ -25,7 +25,7 @@ Una sola fuente: `clients.calendar_color`.
 - **Tarjetas sin cliente** (agregadas con «+», o de un servicio que ya no es
   fijo de la persona) conservan su color propio y su opción «Cambiar color»
   de siempre.
-- **Cambiar el color del cliente:** el menú ofrece los 12 colores de la paleta;
+- **Cambiar el color del cliente:** el menú ofrece los 32 colores de la paleta (P39);
   elegir uno abre la confirmación «Cambia el color de RAESA en todos los
   calendarios.» y recién al confirmar hace `update clients set calendar_color`
   (`setClientCalendarColor`). Después invalida las consultas de planificación,

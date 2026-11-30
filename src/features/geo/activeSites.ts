@@ -1,6 +1,6 @@
 import type { MapViewMarker } from '@/components/map'
 import type { ActiveSiteRow } from '@/api/geo'
-import { getClientColor } from '@/features/planning/clientColors'
+import { clientChipColors } from '@/features/planning/clientColors'
 import { formatServiceDays } from '@/features/services/weekdays'
 
 /**
@@ -27,7 +27,7 @@ export function buildActiveSiteMarkers(
     position: { lat: site.latitude, lng: site.longitude },
     variant: 'primary',
     shape: 'site',
-    color: getClientColor(site.clientCalendarColor)?.hex,
+    color: clientChipColors(site.clientCalendarColor)?.dot,
     label: `${activeSiteClientName(site)} · ${site.siteName}`,
     data: site,
   }))

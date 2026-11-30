@@ -38,7 +38,7 @@ export interface FixedGap {
   siteName: string
   serviceId: string
   serviceName: string
-  /** Índice 0–11 del color del cliente. */
+  /** Índice 0–31 del color del cliente. */
   calendarColor: number | null
   reason: FixedGapReason
   /** Con `OVERLAP` trae el turno con el que se pisa; con `ON_LEAVE`, las licencias. */
@@ -148,7 +148,7 @@ export interface WeekBoardBlock {
   /** `HH:MM`, o `null` si no tiene hora de fin. */
   end: string | null
   label: string
-  /** Índice 0–11 del color de cliente, o `null`. */
+  /** Índice 0–31 del color de cliente, o `null`. */
   colorIndex: number | null
   serviceId: string | null
 }
