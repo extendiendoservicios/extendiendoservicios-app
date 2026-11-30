@@ -14,6 +14,13 @@ vi.mock('../queries', () => {
     useSetAgendaItemResolvedMutation: mutation,
     useDuplicateAgendaItemMutation: mutation,
     useDeleteAgendaItemMutation: mutation,
+    useUnshareAgendaItemMutation: mutation,
+    useShareAgendaItemMutation: mutation,
+    useAgendaRecipientsQuery: () => ({
+      data: [],
+      isLoading: false,
+      isError: false,
+    }),
   }
 })
 
@@ -57,7 +64,7 @@ describe('AgendaNotes', () => {
     expect(window.localStorage.getItem('es.agenda.notes.u1')).toBe('expanded')
   })
 
-  it('cada nota tiene cuatro íconos sin texto en una sola línea', () => {
+  it('cada nota tiene cinco acciones, con un solo texto, en una sola línea', () => {
     const note = makeAgendaItem({ kind: 'nota', body: 'Llamar a Pérez' })
     render(<AgendaNotes items={[note]} month="2026-11-01" />)
     const row = screen.getByTestId('agenda-note')
@@ -66,6 +73,7 @@ describe('AgendaNotes', () => {
       'Marcar como resuelto',
       'Colores',
       'Duplicar al mes siguiente',
+      'Compartir con…',
       'Eliminar',
     ])
     expect(buttons[0]).toHaveTextContent('Resuelto')

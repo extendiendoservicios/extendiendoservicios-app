@@ -1,5 +1,11 @@
 import { useState } from 'react'
-import { CalendarPlus, CircleCheck, Trash2 } from 'lucide-react'
+import {
+  CalendarPlus,
+  CircleCheck,
+  Share2,
+  Trash2,
+  UserMinus,
+} from 'lucide-react'
 import { toast } from 'sonner'
 import { cn } from 'cn'
 import { Button } from '@/components/ui/button'
@@ -14,11 +20,19 @@ import {
 } from '@/components/ui/dialog'
 import { isApiError } from '@/api/errors'
 import type { AgendaItem } from '@/api/agenda'
+import { useAuth } from '@/features/auth/AuthProvider'
+import {
+  AGENDA_FORBIDDEN_DELETE_TEXT,
+  agendaForbiddenText,
+  isAgendaAuthor,
+} from '../agendaShare'
 import {
   useDeleteAgendaItemMutation,
   useDuplicateAgendaItemMutation,
   useSetAgendaItemResolvedMutation,
+  useUnshareAgendaItemMutation,
 } from '../queries'
+import { AgendaShareDialog } from './AgendaShareDialog'
 import {
   Tooltip,
   TooltipContent,
@@ -81,7 +95,17 @@ function AgendaDuplicateButton({ item }: { item: AgendaItem }) {
   )
 }
 
-/** Diálogo de confirmación de «Eliminar» (AG-14), controlado desde afuera. */
+/** Texto de la acción de sacar un elemento: «Eliminar» o «Quitar de mi agenda». */
+function useAgendaRemoveLabel(item: AgendaItem): string {
+  const { userId } = useAuth()
+  return isAgendaAuthor(item, userId) ? 'Eliminar' : 'Quitar de mi agenda'
+}
+
+/**
+ * Diálogo de confirmación de «Eliminar» (AG-14), controlado desde afuera. El
+ * autor borra para todos (y se avisa si está compartido); un destinatario solo
+ * se lo saca de su pizarra y los demás lo siguen viendo (AP-12).
+ */
 function AgendaDeleteDialog({
   item,
   open,
@@ -93,27 +117,53 @@ function AgendaDeleteDialog({
   onOpenChange: (open: boolean) => void
   onDeleted?: () => void
 }) {
+  const { userId } = useAuth()
+  const isAuthor = isAgendaAuthor(item, userId)
   const remove = useDeleteAgendaItemMutation()
+  const unshare = useUnshareAgendaItemMutation()
+
+  function done(message: string) {
+    onOpenChange(false)
+    toast.success(message)
+    onDeleted?.()
+  }
 
   function confirm() {
+    if (!isAuthor) {
+      unshare.mutate(
+        { id: item.id, profileId: userId ?? '' },
+        {
+          onSuccess: () => done('Lo quitamos de tu agenda.'),
+          onError: (error) =>
+            toast.error(errorText(error, 'No pudimos quitarlo de tu agenda.')),
+        },
+      )
+      return
+    }
     remove.mutate(item.id, {
-      onSuccess: () => {
-        onOpenChange(false)
-        toast.success('Lo eliminamos.')
-        onDeleted?.()
-      },
+      onSuccess: () => done('Lo eliminamos.'),
       onError: (error) =>
-        toast.error(errorText(error, 'No pudimos eliminarlo.')),
+        toast.error(
+          agendaForbiddenText(error, AGENDA_FORBIDDEN_DELETE_TEXT) ??
+            errorText(error, 'No pudimos eliminarlo.'),
+        ),
     })
   }
 
+  const shared = item.sharedWith.length > 0
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>¿Eliminar de la agenda?</DialogTitle>
+          <DialogTitle>
+            {isAuthor ? '¿Eliminar de la agenda?' : '¿Quitar de tu agenda?'}
+          </DialogTitle>
           <DialogDescription>
-            Se borra de forma definitiva y no se puede deshacer.
+            {!isAuthor
+              ? 'Deja de aparecer en tu agenda. No se borra: los demás lo siguen viendo en la agenda de ellos.'
+              : shared
+                ? 'Está compartido: se borra para todos, de forma definitiva y sin poder deshacerlo.'
+                : 'Se borra de forma definitiva y no se puede deshacer.'}
           </DialogDescription>
         </DialogHeader>
         <DialogFooter>
@@ -127,10 +177,10 @@ function AgendaDeleteDialog({
           <Button
             type="button"
             variant="destructive"
-            loading={remove.isPending}
+            loading={remove.isPending || unshare.isPending}
             onClick={confirm}
           >
-            Eliminar
+            {isAuthor ? 'Eliminar' : 'Quitar de mi agenda'}
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -138,7 +188,7 @@ function AgendaDeleteDialog({
   )
 }
 
-/** «Eliminar» con confirmación (AG-14): borra de forma definitiva. */
+/** «Eliminar» con confirmación (AG-14), o «Quitar de mi agenda» para un destinatario. */
 function AgendaDeleteButton({
   item,
   onDeleted,
@@ -147,17 +197,19 @@ function AgendaDeleteButton({
   onDeleted?: () => void
 }) {
   const [open, setOpen] = useState(false)
+  const label = useAgendaRemoveLabel(item)
+  const { userId } = useAuth()
   return (
     <>
       <Button
         type="button"
         variant="ghost"
         size="sm"
-        icon={Trash2}
+        icon={isAgendaAuthor(item, userId) ? Trash2 : UserMinus}
         className="text-danger"
         onClick={() => setOpen(true)}
       >
-        Eliminar
+        {label}
       </Button>
       <AgendaDeleteDialog
         item={item}
@@ -237,14 +289,50 @@ function AgendaDuplicateIconButton({ item }: { item: AgendaItem }) {
   )
 }
 
-/** Eliminar como ícono, con confirmación (AG-26). */
-function AgendaDeleteIconButton({ item }: { item: AgendaItem }) {
+/** «Compartir con…» como botón con texto (formulario de Nuevos, AP-10). */
+function AgendaShareButton({ item }: { item: AgendaItem }) {
+  const [open, setOpen] = useState(false)
+  return (
+    <>
+      <Button
+        type="button"
+        variant="ghost"
+        size="sm"
+        icon={Share2}
+        onClick={() => setOpen(true)}
+      >
+        Compartir con…
+      </Button>
+      <AgendaShareDialog item={item} open={open} onOpenChange={setOpen} />
+    </>
+  )
+}
+
+/** «Compartir con…» como ícono (notas, AP-10). */
+function AgendaShareIconButton({ item }: { item: AgendaItem }) {
   const [open, setOpen] = useState(false)
   return (
     <>
       <AgendaIconButton
-        icon={Trash2}
-        aria-label="Eliminar"
+        icon={Share2}
+        aria-label="Compartir con…"
+        onClick={() => setOpen(true)}
+      />
+      <AgendaShareDialog item={item} open={open} onOpenChange={setOpen} />
+    </>
+  )
+}
+
+/** Eliminar como ícono, con confirmación (AG-26); «Quitar de mi agenda» si lo recibiste. */
+function AgendaDeleteIconButton({ item }: { item: AgendaItem }) {
+  const [open, setOpen] = useState(false)
+  const label = useAgendaRemoveLabel(item)
+  const { userId } = useAuth()
+  return (
+    <>
+      <AgendaIconButton
+        icon={isAgendaAuthor(item, userId) ? Trash2 : UserMinus}
+        aria-label={label}
         className="size-8 text-danger"
         onClick={() => setOpen(true)}
       />
@@ -261,5 +349,8 @@ export {
   AgendaResolvedIconButton,
   AgendaDuplicateIconButton,
   AgendaDeleteIconButton,
+  AgendaShareButton,
+  AgendaShareIconButton,
+  useAgendaRemoveLabel,
   useAgendaItemActions,
 }

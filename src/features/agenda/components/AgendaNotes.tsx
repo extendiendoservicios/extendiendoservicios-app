@@ -17,7 +17,9 @@ import {
   AgendaDeleteIconButton,
   AgendaDuplicateIconButton,
   AgendaResolvedIconButton,
+  AgendaShareIconButton,
 } from './AgendaItemActions'
+import { AgendaSharedIndicator } from './AgendaSharedIndicator'
 
 interface AgendaNotesProps {
   items: AgendaItem[]
@@ -128,6 +130,9 @@ function NoteRow({ item, month }: { item: AgendaItem; month: string }) {
           onChange={(event) => setText(event.target.value)}
           onBlur={commitText}
         />
+        <span className="pt-1.5">
+          <AgendaSharedIndicator item={item} />
+        </span>
       </div>
       <div className="flex items-center justify-end gap-1 rounded-sm bg-surface/90 px-1 text-text">
         <AgendaResolvedIconButton item={item} />
@@ -144,6 +149,7 @@ function NoteRow({ item, month }: { item: AgendaItem; month: string }) {
           }
         />
         <AgendaDuplicateIconButton item={item} />
+        <AgendaShareIconButton item={item} />
         <AgendaDeleteIconButton item={item} />
       </div>
     </li>
