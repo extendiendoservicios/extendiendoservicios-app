@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from 'react'
+import { useId, useLayoutEffect, useRef, useState } from 'react'
 import { Plus } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
@@ -6,15 +6,20 @@ import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import { AGENDA_TEXT_MAX_LENGTH, type AgendaItem } from '@/api/agenda'
 import { isApiError } from '@/api/errors'
+import { useAuth } from '@/features/auth/AuthProvider'
+import { useAgendaPanelState } from '../agendaPanelPreference'
 import { agendaBlockStyle, noteVisibleFill } from '../agendaColors'
 import { notesOf } from '../agendaMonth'
 import { useSaveAgendaItemMutation } from '../queries'
+import { AgendaCollapseButton } from './AgendaCollapseButton'
 import { AgendaColorPicker } from './AgendaColorPicker'
 import {
   AgendaDeleteIconButton,
   AgendaDuplicateIconButton,
   AgendaResolvedIconButton,
+  AgendaShareIconButton,
 } from './AgendaItemActions'
+import { AgendaSharedIndicator } from './AgendaSharedIndicator'
 
 interface AgendaNotesProps {
   items: AgendaItem[]
@@ -125,6 +130,9 @@ function NoteRow({ item, month }: { item: AgendaItem; month: string }) {
           onChange={(event) => setText(event.target.value)}
           onBlur={commitText}
         />
+        <span className="pt-1.5">
+          <AgendaSharedIndicator item={item} />
+        </span>
       </div>
       <div className="flex items-center justify-end gap-1 rounded-sm bg-surface/90 px-1 text-text">
         <AgendaResolvedIconButton item={item} />
@@ -141,6 +149,7 @@ function NoteRow({ item, month }: { item: AgendaItem; month: string }) {
           }
         />
         <AgendaDuplicateIconButton item={item} />
+        <AgendaShareIconButton item={item} />
         <AgendaDeleteIconButton item={item} />
       </div>
     </li>
@@ -207,6 +216,18 @@ function NewNoteRow({
 function AgendaNotes({ items, month }: AgendaNotesProps) {
   const notes = notesOf(items)
   const [adding, setAdding] = useState(false)
+  const auth = useAuth()
+  const bodyId = useId()
+  const { expanded, toggle, setExpanded } = useAgendaPanelState(
+    'notes',
+    auth.userId,
+  )
+
+  // AH-15: con el bloque plegado, «Agregar» lo despliega y abre el renglón.
+  function startAdding() {
+    setExpanded(true)
+    setAdding(true)
+  }
 
   return (
     <section
@@ -215,27 +236,38 @@ function AgendaNotes({ items, month }: AgendaNotesProps) {
     >
       <div className="flex items-center justify-between gap-2">
         <h2 className="text-[14px] font-semibold text-text">Notas</h2>
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          icon={Plus}
-          onClick={() => setAdding(true)}
-        >
-          Agregar
-        </Button>
+        <div className="flex items-center gap-1">
+          <AgendaCollapseButton
+            expanded={expanded}
+            onToggle={toggle}
+            controlsId={bodyId}
+            collapseLabel="Plegar las notas"
+            expandLabel="Desplegar las notas"
+          />
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            icon={Plus}
+            onClick={startAdding}
+          >
+            Agregar
+          </Button>
+        </div>
       </div>
-      {notes.length === 0 && !adding && (
-        <p className="text-[12.5px] text-text-3">Todavía no hay notas.</p>
-      )}
-      <ul className="flex flex-col gap-2">
-        {notes.map((note) => (
-          <NoteRow key={note.id} item={note} month={month} />
-        ))}
-        {adding && (
-          <NewNoteRow month={month} onClose={() => setAdding(false)} />
+      <div id={bodyId} hidden={!expanded} className="flex flex-col gap-2">
+        {notes.length === 0 && !adding && (
+          <p className="text-[12.5px] text-text-3">Todavía no hay notas.</p>
         )}
-      </ul>
+        <ul className="flex flex-col gap-2">
+          {notes.map((note) => (
+            <NoteRow key={note.id} item={note} month={month} />
+          ))}
+          {adding && (
+            <NewNoteRow month={month} onClose={() => setAdding(false)} />
+          )}
+        </ul>
+      </div>
     </section>
   )
 }

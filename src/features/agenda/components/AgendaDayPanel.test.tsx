@@ -7,6 +7,10 @@ import { AgendaDayPanel } from './AgendaDayPanel'
 const itemsQuery = vi.hoisted(() => vi.fn())
 const holidaysQuery = vi.hoisted(() => vi.fn())
 
+vi.mock('@/features/auth/AuthProvider', () => ({
+  useAuth: () => ({ userId: 'u1' }),
+}))
+
 vi.mock('../queries', () => {
   const mutation = () => ({
     mutate: vi.fn(),
@@ -19,6 +23,13 @@ vi.mock('../queries', () => {
     useSetAgendaItemResolvedMutation: mutation,
     useDuplicateAgendaItemMutation: mutation,
     useDeleteAgendaItemMutation: mutation,
+    useUnshareAgendaItemMutation: mutation,
+    useShareAgendaItemMutation: mutation,
+    useAgendaRecipientsQuery: () => ({
+      data: [],
+      isLoading: false,
+      isError: false,
+    }),
   }
 })
 vi.mock('@/features/settings/queries', () => ({

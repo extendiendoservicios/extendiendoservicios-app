@@ -4,13 +4,16 @@ import type {
   SaveAgendaItemInput,
   SaveAgendaStaffLineInput,
 } from '@/api/agenda'
+import { useAuth } from '@/features/auth/AuthProvider'
 
 /**
  * Hooks de TanStack Query de la Agenda (P37.2), patrón de `src/api/README.md`.
  *
- * Claves: `['agenda', 'items', 'YYYY-MM-01']` (cada mes queda en caché por
- * separado) y `['agenda', 'employeeColors']`. Es una pizarra compartida entre
- * dueños y administradores: las listas se refrescan cada 60 s. Las mutaciones
+ * Claves: `['agenda', 'items', userId, 'YYYY-MM-01']` (cada mes queda en caché
+ * por separado) y `['agenda', 'employeeColors']`. Desde P40 la pizarra es
+ * personal: el contenido depende de la persona, por eso el usuario va en la
+ * clave y una sesión nunca reusa lo de otra. La lista de empleados sigue
+ * compartida. Las listas se refrescan cada 60 s. Las mutaciones
  * invalidan todos los meses porque mover un evento de día o duplicarlo cambia
  * otro mes.
  */
@@ -19,7 +22,9 @@ const LIST_STALE_TIME_MS = 60_000
 
 export const agendaKeys = {
   all: ['agenda'] as const,
-  items: (month: string) => [...agendaKeys.all, 'items', month] as const,
+  items: (userId: string | null, month: string) =>
+    [...agendaKeys.all, 'items', userId, month] as const,
+  recipients: () => [...agendaKeys.all, 'recipients'] as const,
   employeeColors: () => [...agendaKeys.all, 'employeeColors'] as const,
   staff: () => [...agendaKeys.all, 'staff'] as const,
   staffLines: (day: string) => [...agendaKeys.all, 'staffLines', day] as const,
@@ -29,11 +34,22 @@ export const agendaKeys = {
 }
 
 export function useAgendaItemsQuery(month: string) {
+  const { userId } = useAuth()
   return useQuery({
-    queryKey: agendaKeys.items(month),
+    queryKey: agendaKeys.items(userId, month),
     queryFn: () => agendaApi.fetchAgendaItems(month),
     staleTime: LIST_STALE_TIME_MS,
     refetchInterval: LIST_STALE_TIME_MS,
+  })
+}
+
+/** Dueños y administradores activos para «Compartir con…» (AP-10). */
+export function useAgendaRecipientsQuery(enabled: boolean) {
+  return useQuery({
+    queryKey: agendaKeys.recipients(),
+    queryFn: agendaApi.fetchAgendaRecipients,
+    enabled,
+    staleTime: LIST_STALE_TIME_MS,
   })
 }
 
@@ -67,6 +83,24 @@ export function useDeleteAgendaItemMutation() {
   const invalidate = useInvalidateAgendaItems()
   return useMutation({
     mutationFn: (id: string) => agendaApi.deleteAgendaItem(id),
+    onSuccess: invalidate,
+  })
+}
+
+export function useShareAgendaItemMutation() {
+  const invalidate = useInvalidateAgendaItems()
+  return useMutation({
+    mutationFn: ({ id, profileIds }: { id: string; profileIds: string[] }) =>
+      agendaApi.shareAgendaItem(id, profileIds),
+    onSuccess: invalidate,
+  })
+}
+
+export function useUnshareAgendaItemMutation() {
+  const invalidate = useInvalidateAgendaItems()
+  return useMutation({
+    mutationFn: ({ id, profileId }: { id: string; profileId: string }) =>
+      agendaApi.unshareAgendaItem(id, profileId),
     onSuccess: invalidate,
   })
 }

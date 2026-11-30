@@ -1,6 +1,9 @@
+import { Users } from 'lucide-react'
 import { cn } from 'cn'
 import type { AgendaItem } from '@/api/agenda'
+import { useAuth } from '@/features/auth/AuthProvider'
 import { agendaBlockStyle } from '../agendaColors'
+import { sharedIndicatorText } from '../agendaShare'
 import { eventSummary, type AgendaGridWeek } from '../agendaMonth'
 
 export const WEEKDAY_LABELS = [
@@ -24,13 +27,23 @@ interface AgendaCalendarProps {
 
 /** Un evento como bloquecito de la celda, con su borde y relleno (AG-04). */
 function EventBlock({ item }: { item: AgendaItem }) {
+  const { userId } = useAuth()
+  const shared = sharedIndicatorText(item, userId)
+  const summary = eventSummary(item)
   return (
     <span
       className="block truncate rounded-sm border border-border bg-bg px-1.5 py-0.5 text-[11px] leading-snug"
       style={agendaBlockStyle(item.borderColor, item.fillColor)}
-      title={eventSummary(item)}
+      title={shared ? `${summary} (${shared})` : summary}
     >
-      {eventSummary(item) || 'Evento'}
+      {shared && (
+        <Users
+          aria-label={shared}
+          role="img"
+          className="mr-1 inline size-3 align-[-1px] text-text-2"
+        />
+      )}
+      {summary || 'Evento'}
     </span>
   )
 }

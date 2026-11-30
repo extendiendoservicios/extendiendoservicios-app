@@ -3,6 +3,10 @@ import { describe, expect, it, vi } from 'vitest'
 import { makeAgendaItem } from './agendaTestUtils'
 import { AgendaDayDialog } from './AgendaDayDialog'
 
+vi.mock('@/features/auth/AuthProvider', () => ({
+  useAuth: () => ({ userId: 'u1' }),
+}))
+
 vi.mock('../queries', () => {
   const mutation = () => ({
     mutate: vi.fn(),
@@ -14,6 +18,13 @@ vi.mock('../queries', () => {
     useSetAgendaItemResolvedMutation: mutation,
     useDuplicateAgendaItemMutation: mutation,
     useDeleteAgendaItemMutation: mutation,
+    useUnshareAgendaItemMutation: mutation,
+    useShareAgendaItemMutation: mutation,
+    useAgendaRecipientsQuery: () => ({
+      data: [],
+      isLoading: false,
+      isError: false,
+    }),
   }
 })
 
