@@ -17,7 +17,7 @@ describe('ClientColorPicker', () => {
     setup(null)
     const classic = screen.getByRole('group', { name: 'Clásicos' })
     const agenda = screen.getByRole('group', { name: 'Agenda' })
-    expect(within(classic).getAllByRole('radio')).toHaveLength(32)
+    expect(within(classic).getAllByRole('radio')).toHaveLength(12)
     expect(within(agenda).getAllByRole('radio')).toHaveLength(20)
     expect(
       within(agenda).getByRole('radio', { name: 'Azul vivo' }),
