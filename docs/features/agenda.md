@@ -1,6 +1,6 @@
 # Agenda (P37, AG-01 a AG-25)
 
-Pizarra mensual de la dirección: `/admin/agenda` (ADM-40), solo dueños y administradores. Reemplaza la agenda de papel. Especificación: `Docs/Plan_Maestro/modulos/P37_agenda.md`. Base de datos: migraciones 0092 (pizarra) y 0093 (lista diaria).
+Mi agenda personal (P40): `/admin/agenda` (ADM-40), solo dueños y administradores. Reemplaza la agenda de papel. Especificación: `Docs/Plan_Maestro/modulos/P37_agenda.md`. Base de datos: migraciones 0092 (pizarra) y 0093 (lista diaria).
 
 ## Qué hay en pantalla
 
@@ -37,3 +37,11 @@ La Agenda navega a `/admin/clientes/nuevo` con `location.state = { agendaPrefill
 ## Pruebas
 
 `agendaColors`, `calculator`, `dailyList` (orden por legajo, formato, parte de WhatsApp con el ejemplo del grupo), `agendaMonth`, `schemas`, `clientPrefill` y los componentes `AgendaCalculator` y `AgendaColorPicker`. Desde P38: `agendaPanelPreference`, `AgendaEmployeeList` (plegable), `AgendaDayPanel` y `AgendaPage` (paneles y clic en el calendario).
+
+## Agenda personal y compartida (P40, AP-01 a AP-17)
+
+- Cada dueño y administrador ve solo lo suyo y lo que le compartieron. La lectura es la vista `v_agenda_items` (agrega `owner_id`, `owner_name` y `shared_with`), y las claves de TanStack Query llevan el usuario: `['agenda', 'items', userId, mes]`. La lista de empleados sigue compartida.
+- «Compartir con la agenda de…» (`AgendaShareDialog`): menú ⋮ de los eventos, botón en el formulario de Nuevos e ícono en las notas. Lista a los dueños y administradores activos (`user_roles` + `profiles`), sin uno mismo. El autor puede destildar para sacar; el destinatario solo suma.
+- El destinatario ve «Quitar de mi agenda» en lugar de «Eliminar» (`unshare_agenda_item` sobre sí mismo). El `FORBIDDEN` de eliminar o sacar a otro muestra un texto propio del front (`agendaShare.ts`).
+- Indicador (AP-14): ícono `Users` con tooltip, «Compartido con Ana, Juan» (autor) o «De María» (destinatario), también en el chip del calendario y en la impresión.
+- En pantalla no se usa la palabra «pizarra»: siempre «agenda» (AP-17).

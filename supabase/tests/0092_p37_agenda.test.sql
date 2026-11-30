@@ -259,13 +259,14 @@ select is(
 -- Administrador, coordinador y empleado --------------------------------------------------------
 
 select tests_0092.as_user('test-db0092-admin@example.com');
-select ok(
-  (select count(*) from public.agenda_items where month in ('2199-10-01', '2199-11-01')) >= 5,
-  'el administrador lee la agenda'
-);
 select is(
   (select (r ->> 'kind') from (select to_jsonb(i) r from public.save_agenda_item(null, 'nota', '2199-10-01', null, null, null, '{"body": "Nota del admin"}'::jsonb, null, null) i) x),
   'nota', 'el administrador guarda'
+);
+-- Desde 0095 la pizarra es personal: el administrador lee lo suyo (y no lo del dueño, ver el pgTAP 0095).
+select is(
+  (select count(*)::int from public.agenda_items where month in ('2199-10-01', '2199-11-01')), 1,
+  'el administrador lee su propia agenda'
 );
 
 select tests_0092.as_user('test-db0092-sup@example.com');

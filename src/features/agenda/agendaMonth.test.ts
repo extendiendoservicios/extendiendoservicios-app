@@ -33,6 +33,9 @@ function item(overrides: Partial<AgendaItem>): AgendaItem {
     fillColor: null,
     fillBeforeResolved: null,
     clientId: null,
+    ownerId: 'u1',
+    ownerName: 'Yo',
+    sharedWith: [],
     ...overrides,
   }
 }

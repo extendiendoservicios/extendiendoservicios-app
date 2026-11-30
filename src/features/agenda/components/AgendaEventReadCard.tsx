@@ -5,7 +5,9 @@ import {
   MoreVertical,
   Palette,
   Pencil,
+  Share2,
   Trash2,
+  UserMinus,
 } from 'lucide-react'
 import { toast } from 'sonner'
 import { IconButton } from '@/components/IconButton'
@@ -24,11 +26,19 @@ import {
 } from '@/components/ui/tooltip'
 import { isApiError } from '@/api/errors'
 import type { AgendaItem } from '@/api/agenda'
+import { useAuth } from '@/features/auth/AuthProvider'
 import { agendaBlockStyle } from '../agendaColors'
+import { isAgendaAuthor } from '../agendaShare'
 import { useSaveAgendaItemMutation } from '../queries'
 import { eventItemToValues, eventValuesToFields } from '../schemas'
 import { AgendaColorDialog } from './AgendaColorPicker'
-import { AgendaDeleteDialog, useAgendaItemActions } from './AgendaItemActions'
+import {
+  AgendaDeleteDialog,
+  useAgendaItemActions,
+  useAgendaRemoveLabel,
+} from './AgendaItemActions'
+import { AgendaShareDialog } from './AgendaShareDialog'
+import { AgendaSharedIndicator } from './AgendaSharedIndicator'
 
 /** Los datos de un evento en el orden del boceto, solo los que tienen valor. */
 export function eventReadRows(item: AgendaItem): [string, string][] {
@@ -57,6 +67,10 @@ function AgendaEventReadCard({
 }) {
   const [colorOpen, setColorOpen] = useState(false)
   const [deleteOpen, setDeleteOpen] = useState(false)
+  const [shareOpen, setShareOpen] = useState(false)
+  const { userId } = useAuth()
+  const isAuthor = isAgendaAuthor(item, userId)
+  const removeLabel = useAgendaRemoveLabel(item)
   const { toggleResolved, duplicate } = useAgendaItemActions(item)
   const save = useSaveAgendaItemMutation()
   const rows = eventReadRows(item)
@@ -124,13 +138,17 @@ function AgendaEventReadCard({
               <CalendarPlus />
               Duplicar al mes siguiente
             </DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => setShareOpen(true)}>
+              <Share2 />
+              Compartir con…
+            </DropdownMenuItem>
             <DropdownMenuSeparator />
             <DropdownMenuItem
               variant="destructive"
               onSelect={() => setDeleteOpen(true)}
             >
-              <Trash2 />
-              Eliminar
+              {isAuthor ? <Trash2 /> : <UserMinus />}
+              {removeLabel}
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
@@ -142,6 +160,7 @@ function AgendaEventReadCard({
             <span className="font-semibold">{label}:</span> {value}
           </p>
         ))}
+        <AgendaSharedIndicator item={item} />
         {item.resolved && (
           <p className="mt-0.5 flex items-center gap-1 text-[12px] font-semibold text-success-800">
             <CircleCheck aria-hidden="true" className="size-3.5" />
@@ -159,6 +178,11 @@ function AgendaEventReadCard({
         item={item}
         open={deleteOpen}
         onOpenChange={setDeleteOpen}
+      />
+      <AgendaShareDialog
+        item={item}
+        open={shareOpen}
+        onOpenChange={setShareOpen}
       />
     </article>
   )

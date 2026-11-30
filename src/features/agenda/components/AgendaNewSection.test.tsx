@@ -6,9 +6,25 @@ import { makeAgendaItem } from './agendaTestUtils'
 import { AgendaNewSection } from './AgendaNewSection'
 
 vi.mock('@/hooks/useMediaQuery', () => ({ useMediaQuery: () => false }))
-vi.mock('../queries', () => ({
-  useSaveAgendaItemMutation: () => ({ mutate: vi.fn(), isPending: false }),
+vi.mock('@/features/auth/AuthProvider', () => ({
+  useAuth: () => ({ userId: 'u1' }),
 }))
+vi.mock('../queries', () => {
+  const mutation = () => ({ mutate: vi.fn(), isPending: false })
+  return {
+    useSaveAgendaItemMutation: mutation,
+    useSetAgendaItemResolvedMutation: mutation,
+    useDuplicateAgendaItemMutation: mutation,
+    useDeleteAgendaItemMutation: mutation,
+    useUnshareAgendaItemMutation: mutation,
+    useShareAgendaItemMutation: mutation,
+    useAgendaRecipientsQuery: () => ({
+      data: [],
+      isLoading: false,
+      isError: false,
+    }),
+  }
+})
 
 const suggestions = { places: [], clients: [], employees: [] }
 

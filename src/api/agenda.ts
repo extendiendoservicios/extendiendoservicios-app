@@ -8,7 +8,12 @@ import { fromPostgrestError } from './errors'
  * `FORBIDDEN`. La lectura es directa por PostgREST (RLS de solo lectura) y toda
  * la escritura va por RPC `security definer`.
  *
+ * P40 (migración 0095): la pizarra es personal y se puede compartir. La lectura
+ * va por la vista `v_agenda_items` (autor, destinatarios) y compartir por
+ * `share_agenda_item` / `unshare_agenda_item`.
+ *
  * Códigos de error (`hint`): `FORBIDDEN`, `AGENDA_ITEM_NOT_FOUND`,
+ * `AGENDA_SHARE_INVALID_RECIPIENT`,
  * `INVALID_AGENDA_KIND`, `INVALID_COLOR`, `INVALID_BUDGET`, `INVALID_DATE`,
  * `INVALID_SLOT`, `EMPTY_AGENDA_ITEM`, `INVALID_AGENDA_TEXT` (más de 1000
  * caracteres), `CLIENT_NOT_FOUND` y `EMPLOYEE_NOT_FOUND`.
@@ -23,6 +28,13 @@ export const AGENDA_RESOLVED_FILL = 20
 export const AGENDA_TEXT_MAX_LENGTH = 1000
 
 type AgendaItemRow = Database['public']['Tables']['agenda_items']['Row']
+type AgendaViewRow = Database['public']['Views']['v_agenda_items']['Row']
+
+/** Persona con la que se compartió un elemento (`shared_with` de la vista). */
+export interface AgendaSharedPerson {
+  id: string
+  name: string
+}
 
 export interface AgendaItem {
   id: string
@@ -59,6 +71,60 @@ export interface AgendaItem {
   fillBeforeResolved: number | null
   /** Cliente creado desde el bloque (solo nuevos). */
   clientId: string | null
+  /** Autor del elemento (P40). `null` en lo que devuelven las RPC de escritura. */
+  ownerId: string | null
+  ownerName: string | null
+  /** A quiénes se compartió. El autor ve a todos; un destinatario, solo a sí mismo. */
+  sharedWith: AgendaSharedPerson[]
+}
+
+/** Lee el `jsonb` `[{id, name}]` de la vista, ignorando lo que no tenga esa forma. */
+export function parseSharedWith(value: unknown): AgendaSharedPerson[] {
+  if (!Array.isArray(value)) {
+    return []
+  }
+  const result: AgendaSharedPerson[] = []
+  for (const entry of value) {
+    if (entry && typeof entry === 'object') {
+      const { id, name } = entry as { id?: unknown; name?: unknown }
+      if (typeof id === 'string') {
+        result.push({ id, name: typeof name === 'string' ? name : '' })
+      }
+    }
+  }
+  return result
+}
+
+/** Fila de la vista `v_agenda_items`: todas las columnas salen nulables en los tipos. */
+export function mapAgendaViewRow(row: AgendaViewRow): AgendaItem {
+  return {
+    id: row.id ?? '',
+    kind: (row.kind ?? 'nota') as AgendaKind,
+    month: row.month ?? '',
+    day: row.day,
+    slot: row.slot,
+    position: row.position ?? 0,
+    workType: row.work_type,
+    timeText: row.time_text,
+    place: row.place,
+    clientPerson: row.client_person,
+    people: row.people,
+    placeName: row.place_name,
+    clientName: row.client_name,
+    address: row.address,
+    daysHours: row.days_hours,
+    budget: row.budget == null ? null : Number(row.budget),
+    observation: row.observation,
+    body: row.body,
+    resolved: row.resolved ?? false,
+    borderColor: row.border_color,
+    fillColor: row.fill_color,
+    fillBeforeResolved: row.fill_before_resolved,
+    clientId: row.client_id,
+    ownerId: row.owner_id,
+    ownerName: row.owner_name,
+    sharedWith: parseSharedWith(row.shared_with),
+  }
 }
 
 function mapAgendaItem(row: AgendaItemRow): AgendaItem {
@@ -86,13 +152,16 @@ function mapAgendaItem(row: AgendaItemRow): AgendaItem {
     fillColor: row.fill_color,
     fillBeforeResolved: row.fill_before_resolved,
     clientId: row.client_id,
+    ownerId: row.owner_id,
+    ownerName: null,
+    sharedWith: [],
   }
 }
 
-/** Elementos de un mes (`YYYY-MM-01`), por día, columna y orden de carga. */
+/** Elementos de un mes (`YYYY-MM-01`) propios y compartidos conmigo (P40). */
 export async function fetchAgendaItems(month: string): Promise<AgendaItem[]> {
   const { data, error } = await supabase
-    .from('agenda_items')
+    .from('v_agenda_items')
     .select('*')
     .eq('month', month)
     .order('day', { ascending: true, nullsFirst: true })
@@ -101,7 +170,7 @@ export async function fetchAgendaItems(month: string): Promise<AgendaItem[]> {
   if (error) {
     throw fromPostgrestError(error)
   }
-  return (data ?? []).map(mapAgendaItem)
+  return (data ?? []).map(mapAgendaViewRow)
 }
 
 export interface AgendaEmployeeColor {
@@ -266,6 +335,82 @@ export async function markAgendaItemClient(
     throw fromPostgrestError(error)
   }
   return mapAgendaItem(data)
+}
+
+/** Dueño o administrador activo al que se puede compartir (AP-10). */
+export interface AgendaRecipient {
+  id: string
+  name: string
+}
+
+/**
+ * Dueños y administradores activos, por nombre (AP-10). No hay RPC: se lee
+ * `user_roles` con su perfil. Quien llama se saca a sí mismo en la pantalla.
+ */
+export async function fetchAgendaRecipients(): Promise<AgendaRecipient[]> {
+  const { data, error } = await supabase
+    .from('user_roles')
+    .select(
+      'profile_id, role, profiles!user_roles_profile_id_fkey(first_name, last_name, is_active, deleted_at)',
+    )
+    .in('role', ['owner', 'admin'])
+  if (error) {
+    throw fromPostgrestError(error)
+  }
+  interface RecipientProfile {
+    first_name: string
+    last_name: string
+    is_active: boolean
+    deleted_at: string | null
+  }
+  const byId = new Map<string, AgendaRecipient>()
+  for (const row of (data ?? []) as unknown as Array<{
+    profile_id: string
+    profiles: RecipientProfile | RecipientProfile[] | null
+  }>) {
+    const profile = Array.isArray(row.profiles) ? row.profiles[0] : row.profiles
+    if (!profile || !profile.is_active || profile.deleted_at) {
+      continue
+    }
+    byId.set(row.profile_id, {
+      id: row.profile_id,
+      name: `${profile.first_name} ${profile.last_name}`.trim(),
+    })
+  }
+  return [...byId.values()].sort((a, b) =>
+    a.name.localeCompare(b.name, 'es', { sensitivity: 'base' }),
+  )
+}
+
+/** Suma destinatarios (`share_agenda_item`): el autor y quienes ya lo recibieron. */
+export async function shareAgendaItem(
+  id: string,
+  profileIds: string[],
+): Promise<void> {
+  const { error } = await supabase.rpc('share_agenda_item', {
+    p_id: id,
+    p_profile_ids: profileIds,
+  })
+  if (error) {
+    throw fromPostgrestError(error)
+  }
+}
+
+/**
+ * Saca a un destinatario (`unshare_agenda_item`). El autor saca a cualquiera;
+ * un destinatario solo a sí mismo («Quitar de mi pizarra»), si no `FORBIDDEN`.
+ */
+export async function unshareAgendaItem(
+  id: string,
+  profileId: string,
+): Promise<void> {
+  const { error } = await supabase.rpc('unshare_agenda_item', {
+    p_id: id,
+    p_profile_id: profileId,
+  })
+  if (error) {
+    throw fromPostgrestError(error)
+  }
 }
 
 /** Color de un empleado en la lista diaria; con los dos en `null` lo borra (AG-16). */
