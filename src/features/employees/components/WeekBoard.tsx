@@ -30,7 +30,7 @@ import {
   type WeekBoardBlock,
 } from '@/api/employeeFixed'
 import { formatShortDate, formatTime } from '@/lib/format'
-import { CLIENT_COLORS } from '@/features/planning/clientColors'
+import { ClientColorMenuItems } from '@/features/planning/components/ClientColorMenuItems'
 import {
   employeeFixedKeys,
   useEmployeeFixedPatternQuery,
@@ -308,19 +308,10 @@ function BoardBlockView({
                       Cambiar color
                     </DropdownMenuSubTrigger>
                     <DropdownMenuSubContent>
-                      {CLIENT_COLORS.map((color) => (
-                        <DropdownMenuItem
-                          key={color.index}
-                          onSelect={() => onColor(block, color.index)}
-                        >
-                          <span
-                            aria-hidden
-                            className="inline-block size-3 rounded-full"
-                            style={{ backgroundColor: color.hex }}
-                          />
-                          {color.name}
-                        </DropdownMenuItem>
-                      ))}
+                      <ClientColorMenuItems
+                        currentIndex={null}
+                        onPick={(colorIndex) => onColor(block, colorIndex)}
+                      />
                     </DropdownMenuSubContent>
                   </DropdownMenuSub>
                 )}

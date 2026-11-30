@@ -188,7 +188,7 @@ export interface AssignmentBoardRow {
   clientName: string
   /** Para filtrar por cliente desde la leyenda de colores (P24.8). */
   clientId: string
-  /** P24.8: color del cliente en el calendario (0–11). */
+  /** P24.8: color del cliente en el calendario (0–31). */
   clientCalendarColor: number | null
   /** Franja efectiva: la propia de la asignación si tiene, si no la del turno (`effective_*`). */
   startTime: string

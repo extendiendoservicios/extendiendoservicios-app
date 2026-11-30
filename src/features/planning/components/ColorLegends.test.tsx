@@ -34,6 +34,21 @@ describe('ShiftChip', () => {
     expect(chip).not.toHaveClass('line-through')
   })
 
+  it('modo Cliente: un índice de la Agenda (31) arma el chip y su puntito', () => {
+    render(
+      <ShiftChip
+        label="Colegio · Sede · 08:00–12:00"
+        displayStatus="completed"
+        clientCalendarColor={31}
+        colorBy="client"
+      />,
+    )
+    const chip = screen.getByTestId('client-chip')
+    // Turquesa pastel: el fondo es el pastel y el texto, oscuro.
+    expect(chip.style.background).toBe('rgb(189, 231, 227)')
+    expect(screen.getByTestId('status-dot')).toHaveClass('bg-success')
+  })
+
   it('modo Cliente: el cancelado va tachado', () => {
     render(
       <ShiftChip

@@ -54,7 +54,7 @@ export const clientFormSchema = z.object({
   status: z.enum(['active', 'suspended', 'closed']),
   notes: z.string().trim().optional(),
   // P24.8: color en el calendario; `null` en el alta = que la base asigne uno.
-  calendarColor: z.number().int().min(0).max(11).nullable().optional(),
+  calendarColor: z.number().int().min(0).max(31).nullable().optional(),
   // OD-20: categoría opcional; `'none'` = sin categoría.
   categoryId: z.string().optional(),
   // AJ2-04: datos bancarios (solo dueño y administrador); se guardan por RPC aparte.

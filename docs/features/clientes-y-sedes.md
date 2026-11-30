@@ -268,3 +268,23 @@ LeafletMapView.tsx`, `true` por omisión): hacía falta para ADM-22, un mapa
 - El cambio a `LeafletMapView.tsx` (prop `scrollWheelZoom`) conviene que lo
   revise front-plataforma y lo sume a `docs/design-system.md` (no se tocó
   ese archivo en este paquete: no es de este dominio).
+
+## Paleta de 32 colores (P39)
+
+- `clients.calendar_color` y el color de las observaciones del calendario del
+  empleado van de 0 a 31 (migración 0094). Los índices 0–11 son los 12
+  clásicos de P24.8, sin ningún cambio; los 12–31 son los 20 de la Agenda,
+  en su orden: 10 saturados y después sus 10 pasteles. Los hex salen de
+  `src/features/agenda/agendaColors.ts`, no se duplican.
+- Nombres: los de la Agenda que ya existían entre los clásicos llevan «vivo»
+  (Azul vivo, Naranja vivo, Rosa vivo, Celeste vivo, Violeta vivo, Turquesa
+  vivo) y los pasteles llevan «pastel».
+- Chip (`clientChipColors`): los 12 clásicos conservan su fórmula (fondo 16 %
+  del tono sobre blanco, texto 62 % sobre negro). Los saturados de la Agenda
+  usan el mismo fondo; los pasteles, su propio color como fondo. El texto
+  parte del 62 % del tono (en los pasteles, del saturado del que salen) y se
+  oscurece hasta 4,5:1; el puntito y el borde, hasta 3:1. `clientColors.test.ts`
+  recorre los 32.
+- Selector (`ClientColorPicker`) y menús «Cambiar color»
+  (`ClientColorMenuItems`): dos grupos, «Clásicos» y «Agenda». El pin del mapa
+  usa el tono del puntito, para que los pasteles se vean sobre el mapa.
