@@ -85,6 +85,7 @@ import {
 import { buildWhatsAppText } from '../whatsappText'
 import { AgendaColorDialog } from './AgendaColorPicker'
 import { AgendaDayPicker } from './AgendaDayPicker'
+import { AgendaCollapseButton } from './AgendaCollapseButton'
 import { useAgendaPanelState } from '../agendaPanelPreference'
 
 const LINE_MAX_LENGTH = 1000
@@ -559,24 +560,13 @@ function AgendaEmployeeList() {
           Lista de empleados
         </h2>
         <div className="flex items-center gap-1">
-          <TooltipProvider>
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <IconButton
-                  icon={expanded ? ChevronUp : ChevronDown}
-                  aria-label={
-                    expanded ? 'Plegar la lista' : 'Desplegar la lista'
-                  }
-                  aria-expanded={expanded}
-                  aria-controls={bodyId}
-                  onClick={toggle}
-                />
-              </TooltipTrigger>
-              <TooltipContent>
-                {expanded ? 'Plegar la lista' : 'Desplegar la lista'}
-              </TooltipContent>
-            </Tooltip>
-          </TooltipProvider>
+          <AgendaCollapseButton
+            expanded={expanded}
+            onToggle={toggle}
+            controlsId={bodyId}
+            collapseLabel="Plegar la lista"
+            expandLabel="Desplegar la lista"
+          />
           <Button
             type="button"
             variant="ghost"
