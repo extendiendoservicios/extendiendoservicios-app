@@ -249,6 +249,84 @@ export type Database = {
           },
         ]
       }
+      agenda_item_shares: {
+        Row: {
+          item_id: string
+          profile_id: string
+          shared_at: string
+          shared_by: string
+        }
+        Insert: {
+          item_id: string
+          profile_id: string
+          shared_at?: string
+          shared_by: string
+        }
+        Update: {
+          item_id?: string
+          profile_id?: string
+          shared_at?: string
+          shared_by?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "agenda_item_shares_item_id_fkey"
+            columns: ["item_id"]
+            isOneToOne: false
+            referencedRelation: "agenda_items"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "agenda_item_shares_item_id_fkey"
+            columns: ["item_id"]
+            isOneToOne: false
+            referencedRelation: "v_agenda_items"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "agenda_item_shares_profile_id_fkey"
+            columns: ["profile_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "agenda_item_shares_profile_id_fkey"
+            columns: ["profile_id"]
+            isOneToOne: false
+            referencedRelation: "v_announcement_recipients"
+            referencedColumns: ["profile_id"]
+          },
+          {
+            foreignKeyName: "agenda_item_shares_profile_id_fkey"
+            columns: ["profile_id"]
+            isOneToOne: false
+            referencedRelation: "v_supervisor_status"
+            referencedColumns: ["supervisor_id"]
+          },
+          {
+            foreignKeyName: "agenda_item_shares_shared_by_fkey"
+            columns: ["shared_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "agenda_item_shares_shared_by_fkey"
+            columns: ["shared_by"]
+            isOneToOne: false
+            referencedRelation: "v_announcement_recipients"
+            referencedColumns: ["profile_id"]
+          },
+          {
+            foreignKeyName: "agenda_item_shares_shared_by_fkey"
+            columns: ["shared_by"]
+            isOneToOne: false
+            referencedRelation: "v_supervisor_status"
+            referencedColumns: ["supervisor_id"]
+          },
+        ]
+      }
       agenda_items: {
         Row: {
           address: string | null
@@ -269,6 +347,7 @@ export type Database = {
           kind: string
           month: string
           observation: string | null
+          owner_id: string
           people: string | null
           place: string | null
           place_name: string | null
@@ -300,6 +379,7 @@ export type Database = {
           kind: string
           month: string
           observation?: string | null
+          owner_id: string
           people?: string | null
           place?: string | null
           place_name?: string | null
@@ -331,6 +411,7 @@ export type Database = {
           kind?: string
           month?: string
           observation?: string | null
+          owner_id?: string
           people?: string | null
           place?: string | null
           place_name?: string | null
@@ -366,6 +447,13 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
+            foreignKeyName: "agenda_items_copied_from_fkey"
+            columns: ["copied_from"]
+            isOneToOne: false
+            referencedRelation: "v_agenda_items"
+            referencedColumns: ["id"]
+          },
+          {
             foreignKeyName: "agenda_items_created_by_fkey"
             columns: ["created_by"]
             isOneToOne: false
@@ -382,6 +470,27 @@ export type Database = {
           {
             foreignKeyName: "agenda_items_created_by_fkey"
             columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "v_supervisor_status"
+            referencedColumns: ["supervisor_id"]
+          },
+          {
+            foreignKeyName: "agenda_items_owner_id_fkey"
+            columns: ["owner_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "agenda_items_owner_id_fkey"
+            columns: ["owner_id"]
+            isOneToOne: false
+            referencedRelation: "v_announcement_recipients"
+            referencedColumns: ["profile_id"]
+          },
+          {
+            foreignKeyName: "agenda_items_owner_id_fkey"
+            columns: ["owner_id"]
             isOneToOne: false
             referencedRelation: "v_supervisor_status"
             referencedColumns: ["supervisor_id"]
@@ -5808,6 +5917,203 @@ export type Database = {
       }
     }
     Views: {
+      v_agenda_items: {
+        Row: {
+          address: string | null
+          body: string | null
+          border_color: number | null
+          budget: number | null
+          client_id: string | null
+          client_name: string | null
+          client_person: string | null
+          copied_from: string | null
+          created_at: string | null
+          created_by: string | null
+          day: string | null
+          days_hours: string | null
+          fill_before_resolved: number | null
+          fill_color: number | null
+          id: string | null
+          kind: string | null
+          month: string | null
+          observation: string | null
+          owner_id: string | null
+          owner_name: string | null
+          people: string | null
+          place: string | null
+          place_name: string | null
+          position: number | null
+          resolved: boolean | null
+          resolved_at: string | null
+          shared_with: Json | null
+          slot: number | null
+          time_text: string | null
+          updated_at: string | null
+          updated_by: string | null
+          work_type: string | null
+        }
+        Insert: {
+          address?: string | null
+          body?: string | null
+          border_color?: number | null
+          budget?: number | null
+          client_id?: string | null
+          client_name?: string | null
+          client_person?: string | null
+          copied_from?: string | null
+          created_at?: string | null
+          created_by?: string | null
+          day?: string | null
+          days_hours?: string | null
+          fill_before_resolved?: number | null
+          fill_color?: number | null
+          id?: string | null
+          kind?: string | null
+          month?: string | null
+          observation?: string | null
+          owner_id?: string | null
+          owner_name?: never
+          people?: string | null
+          place?: string | null
+          place_name?: string | null
+          position?: number | null
+          resolved?: boolean | null
+          resolved_at?: string | null
+          shared_with?: never
+          slot?: number | null
+          time_text?: string | null
+          updated_at?: string | null
+          updated_by?: string | null
+          work_type?: string | null
+        }
+        Update: {
+          address?: string | null
+          body?: string | null
+          border_color?: number | null
+          budget?: number | null
+          client_id?: string | null
+          client_name?: string | null
+          client_person?: string | null
+          copied_from?: string | null
+          created_at?: string | null
+          created_by?: string | null
+          day?: string | null
+          days_hours?: string | null
+          fill_before_resolved?: number | null
+          fill_color?: number | null
+          id?: string | null
+          kind?: string | null
+          month?: string | null
+          observation?: string | null
+          owner_id?: string | null
+          owner_name?: never
+          people?: string | null
+          place?: string | null
+          place_name?: string | null
+          position?: number | null
+          resolved?: boolean | null
+          resolved_at?: string | null
+          shared_with?: never
+          slot?: number | null
+          time_text?: string | null
+          updated_at?: string | null
+          updated_by?: string | null
+          work_type?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "agenda_items_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "agenda_items_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "v_clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "agenda_items_copied_from_fkey"
+            columns: ["copied_from"]
+            isOneToOne: false
+            referencedRelation: "agenda_items"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "agenda_items_copied_from_fkey"
+            columns: ["copied_from"]
+            isOneToOne: false
+            referencedRelation: "v_agenda_items"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "agenda_items_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "agenda_items_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "v_announcement_recipients"
+            referencedColumns: ["profile_id"]
+          },
+          {
+            foreignKeyName: "agenda_items_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "v_supervisor_status"
+            referencedColumns: ["supervisor_id"]
+          },
+          {
+            foreignKeyName: "agenda_items_owner_id_fkey"
+            columns: ["owner_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "agenda_items_owner_id_fkey"
+            columns: ["owner_id"]
+            isOneToOne: false
+            referencedRelation: "v_announcement_recipients"
+            referencedColumns: ["profile_id"]
+          },
+          {
+            foreignKeyName: "agenda_items_owner_id_fkey"
+            columns: ["owner_id"]
+            isOneToOne: false
+            referencedRelation: "v_supervisor_status"
+            referencedColumns: ["supervisor_id"]
+          },
+          {
+            foreignKeyName: "agenda_items_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "agenda_items_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "v_announcement_recipients"
+            referencedColumns: ["profile_id"]
+          },
+          {
+            foreignKeyName: "agenda_items_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "v_supervisor_status"
+            referencedColumns: ["supervisor_id"]
+          },
+        ]
+      }
       v_announcement_recipients: {
         Row: {
           announcement_id: string | null
@@ -8723,6 +9029,7 @@ export type Database = {
           kind: string
           month: string
           observation: string | null
+          owner_id: string
           people: string | null
           place: string | null
           place_name: string | null
@@ -8849,6 +9156,7 @@ export type Database = {
           kind: string
           month: string
           observation: string | null
+          owner_id: string
           people: string | null
           place: string | null
           place_name: string | null
@@ -9168,6 +9476,7 @@ export type Database = {
           kind: string
           month: string
           observation: string | null
+          owner_id: string
           people: string | null
           place: string | null
           place_name: string | null
@@ -9830,6 +10139,7 @@ export type Database = {
           kind: string
           month: string
           observation: string | null
+          owner_id: string
           people: string | null
           place: string | null
           place_name: string | null
@@ -10044,6 +10354,7 @@ export type Database = {
           kind: string
           month: string
           observation: string | null
+          owner_id: string
           people: string | null
           place: string | null
           place_name: string | null
@@ -10321,6 +10632,47 @@ export type Database = {
         }
         Returns: Database["public"]["Enums"]["app_role"][]
       }
+      share_agenda_item: {
+        Args: { p_id: string; p_profile_ids: string[] }
+        Returns: {
+          address: string | null
+          body: string | null
+          border_color: number | null
+          budget: number | null
+          client_id: string | null
+          client_name: string | null
+          client_person: string | null
+          copied_from: string | null
+          created_at: string
+          created_by: string | null
+          day: string | null
+          days_hours: string | null
+          fill_before_resolved: number | null
+          fill_color: number | null
+          id: string
+          kind: string
+          month: string
+          observation: string | null
+          owner_id: string
+          people: string | null
+          place: string | null
+          place_name: string | null
+          position: number
+          resolved: boolean
+          resolved_at: string | null
+          slot: number | null
+          time_text: string | null
+          updated_at: string
+          updated_by: string | null
+          work_type: string | null
+        }
+        SetofOptions: {
+          from: "*"
+          to: "agenda_items"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
       shift_overlaps_in_site: {
         Args: {
           p_date: string
@@ -10429,6 +10781,47 @@ export type Database = {
           p_shift_id: string
         }
         Returns: Json
+      }
+      unshare_agenda_item: {
+        Args: { p_id: string; p_profile_id: string }
+        Returns: {
+          address: string | null
+          body: string | null
+          border_color: number | null
+          budget: number | null
+          client_id: string | null
+          client_name: string | null
+          client_person: string | null
+          copied_from: string | null
+          created_at: string
+          created_by: string | null
+          day: string | null
+          days_hours: string | null
+          fill_before_resolved: number | null
+          fill_color: number | null
+          id: string
+          kind: string
+          month: string
+          observation: string | null
+          owner_id: string
+          people: string | null
+          place: string | null
+          place_name: string | null
+          position: number
+          resolved: boolean
+          resolved_at: string | null
+          slot: number | null
+          time_text: string | null
+          updated_at: string
+          updated_by: string | null
+          work_type: string | null
+        }
+        SetofOptions: {
+          from: "*"
+          to: "agenda_items"
+          isOneToOne: true
+          isSetofReturn: false
+        }
       }
       update_announcement: {
         Args: {
