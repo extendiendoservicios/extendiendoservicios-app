@@ -1,5 +1,5 @@
 -- pgTAP de la migración 0066_p24_8_color_por_cliente.sql (P24.8, decisión de Mike, maqueta B).
---   clients.calendar_color: columna not null con check 0..11; backfill determinístico (la misma
+--   clients.calendar_color: columna not null con check 0..31 (0094: antes 0..11); backfill determinístico (la misma
 --   sentencia de la migración, probada sobre clientes de 1990 que quedan primeros en el orden);
 --   trigger de asignación (el menos usado, empate al más bajo, valor explícito respetado); solo el
 --   dueño y los administradores lo cambian; expuesto en v_shifts_board (client_calendar_color),
@@ -140,6 +140,12 @@ select is(
 
 update public.clients set calendar_color = 11;
 
+-- Desde 0094 la paleta tiene 32 colores: se ocupan los índices 12 a 31 con un cliente cada uno para
+-- que el trigger siga eligiendo entre 0..10 como antes de la ampliación.
+insert into public.clients (id, legal_name, status, calendar_color)
+select ('f6600000-0000-0000-0000-0000000004' || lpad(n::text, 2, '0'))::uuid, 'Cliente de relleno ' || n, 'active', n
+from generate_series(12, 31) as n;
+
 insert into public.clients (id, legal_name, status)
 select ('f6600000-0000-0000-0000-0000000002' || lpad(n::text, 2, '0'))::uuid, 'Cliente nuevo ' || n, 'active'
 from generate_series(1, 11) as n;
@@ -187,12 +193,12 @@ select is(
 );
 
 -- ---------------------------------------------------------------------------------------------
--- 5. Check 0..11 y not null
+-- 5. Check 0..31 (0094) y not null
 -- ---------------------------------------------------------------------------------------------
 
 select throws_ok(
-  $$insert into public.clients (id, legal_name, status, calendar_color) values ('f6600000-0000-0000-0000-000000000217', 'Cliente fuera de paleta', 'active', 12)$$,
-  '23514', null, 'check: 12 no es un color válido'
+  $$insert into public.clients (id, legal_name, status, calendar_color) values ('f6600000-0000-0000-0000-000000000217', 'Cliente fuera de paleta', 'active', 32)$$,
+  '23514', null, 'check: 32 no es un color válido'
 );
 select throws_ok(
   $$insert into public.clients (id, legal_name, status, calendar_color) values ('f6600000-0000-0000-0000-000000000218', 'Cliente fuera de paleta', 'active', -1)$$,
@@ -241,8 +247,8 @@ select is(
 
 select tests_0066.as_user('test-db066-admin@example.com');
 select throws_ok(
-  $$update public.clients set calendar_color = 12 where id = 'f6600000-0000-0000-0000-000000000216'$$,
-  '23514', null, 'el administrador tampoco puede salirse de 0..11'
+  $$update public.clients set calendar_color = 32 where id = 'f6600000-0000-0000-0000-000000000216'$$,
+  '23514', null, 'el administrador tampoco puede salirse de 0..31'
 );
 set local role postgres;
 

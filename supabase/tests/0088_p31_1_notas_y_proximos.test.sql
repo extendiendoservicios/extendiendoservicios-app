@@ -199,8 +199,8 @@ select is(
   'valida: 500 caracteres es el máximo permitido'
 );
 select is(
-  tests_0088b.err($$select * from public.save_employee_calendar_note(null, 'f88b0000-0000-0000-0000-0000000000a1', '2199-08-10', 'Algo', 12::smallint)$$) ->> 'hint',
-  'INVALID_COLOR', 'valida: color fuera de 0 a 11'
+  tests_0088b.err($$select * from public.save_employee_calendar_note(null, 'f88b0000-0000-0000-0000-0000000000a1', '2199-08-10', 'Algo', 32::smallint)$$) ->> 'hint',
+  'INVALID_COLOR', 'valida: color fuera de 0 a 31'
 );
 select is(
   tests_0088b.err($$select * from public.save_employee_calendar_note(null, 'f88b0000-0000-0000-0000-0000000000a1', null, 'Algo', null)$$) ->> 'hint',
