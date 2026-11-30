@@ -54,13 +54,27 @@ export default function AgendaPage() {
 
   const isMobile = useMediaQuery('(max-width: 767px)')
   const isWide = useMediaQuery('(min-width: 1024px)')
-  // Entre 1024 y 1279 px no entran los tres bloques cómodos (AH-10).
-  const isNarrowDesktop = useMediaQuery(
-    '(min-width: 1024px) and (max-width: 1279px)',
-  )
+  // Por debajo de 1440 px no entran los tres bloques cómodos: solo un panel
+  // lateral desplegado a la vez y, sin preferencia, arranca el derecho (AH-10b).
+  const isBelowFullWidth = useMediaQuery('(max-width: 1439px)')
   const { userId } = useAuth()
-  const detailPanel = useAgendaPanelState('detail', userId, !isNarrowDesktop)
+  const detailPanel = useAgendaPanelState('detail', userId, !isBelowFullWidth)
   const sidePanel = useAgendaPanelState('side', userId)
+  // Si las preferencias dejan los dos desplegados en un ancho menor a 1440 px,
+  // gana el derecho; no se pisa lo guardado, así vuelve al ensanchar.
+  const sideExpanded = sidePanel.expanded
+  const detailExpanded =
+    detailPanel.expanded && !(isBelowFullWidth && sideExpanded)
+  function toggleDetail() {
+    const next = !detailExpanded
+    detailPanel.setExpanded(next)
+    if (next && isBelowFullWidth) sidePanel.setExpanded(false)
+  }
+  function toggleSide() {
+    const next = !sideExpanded
+    sidePanel.setExpanded(next)
+    if (next && isBelowFullWidth) detailPanel.setExpanded(false)
+  }
   const [panelDate, setPanelDate] = useState(today)
 
   const itemsQuery = useAgendaItemsQuery(monthStart)
@@ -70,7 +84,7 @@ export default function AgendaPage() {
 
   // Con el Detalle de jornada desplegado, tocar un día lo muestra ahí; si no
   // (panel plegado, tablet o celular), se abre el popup (AH-07, AH-11).
-  const showDetailPanel = isWide && detailPanel.expanded
+  const showDetailPanel = isWide && detailExpanded
   const handleDayClick = useCallback(
     (date: string) => {
       if (showDetailPanel) {
@@ -189,15 +203,15 @@ export default function AgendaPage() {
         <div
           className="grid items-start gap-4"
           style={{
-            gridTemplateColumns: `${detailPanel.expanded ? '20rem' : '2.75rem'} minmax(0,1fr) ${sidePanel.expanded ? '20rem' : '2.75rem'}`,
+            gridTemplateColumns: `${detailExpanded ? '20rem' : '2.75rem'} minmax(0,1fr) ${sideExpanded ? '20rem' : '2.75rem'}`,
           }}
         >
           <AgendaSidePanel
             side="left"
             title="Detalle de jornada"
             heading="Detalle de jornada"
-            expanded={detailPanel.expanded}
-            onToggle={detailPanel.toggle}
+            expanded={detailExpanded}
+            onToggle={toggleDetail}
           >
             <AgendaDayPanel
               date={panelDate}
@@ -213,8 +227,8 @@ export default function AgendaPage() {
           <AgendaSidePanel
             side="right"
             title="Notas, lista y calculadora"
-            expanded={sidePanel.expanded}
-            onToggle={sidePanel.toggle}
+            expanded={sideExpanded}
+            onToggle={toggleSide}
           >
             {notes}
             <AgendaEmployeeList />

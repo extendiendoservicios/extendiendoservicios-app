@@ -31,10 +31,11 @@ function AgendaDayContent({
   /** `dialog` dentro del popup (título de diálogo) o `panel` en el Detalle de jornada. */
   variant?: 'dialog' | 'panel'
 }) {
-  // Sin eventos, el formulario de alta ya viene abierto. Si no, los eventos se
-  // ven en lectura y solo uno a la vez pasa al formulario (AG-30).
+  // En el popup, sin eventos el formulario de alta ya viene abierto; en el
+  // panel no se abre solo (AH-10c). Los eventos se ven en lectura y solo uno a
+  // la vez pasa al formulario (AG-30).
   const [editing, setEditing] = useState<string | null>(
-    events.length === 0 ? 'new' : null,
+    events.length === 0 && variant === 'dialog' ? 'new' : null,
   )
 
   const summary = `${holidayName ? `Feriado: ${holidayName}. ` : ''}${

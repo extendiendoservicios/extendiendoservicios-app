@@ -57,15 +57,26 @@ export function useAgendaPanelState(
   panel: AgendaPanelId,
   userId: string | null,
   defaultExpanded = true,
-): { expanded: boolean; toggle: () => void } {
+): {
+  expanded: boolean
+  toggle: () => void
+  setExpanded: (value: boolean) => void
+} {
   const [preference, setPreference] = useState<AgendaPanelPreference | null>(
     () => readAgendaPanelPreference(panel, userId),
   )
   const expanded = preference ? preference === 'expanded' : defaultExpanded
-  const toggle = useCallback(() => {
-    const next: AgendaPanelPreference = expanded ? 'collapsed' : 'expanded'
-    setPreference(next)
-    writeAgendaPanelPreference(panel, userId, next)
-  }, [expanded, panel, userId])
-  return { expanded, toggle }
+  const setExpanded = useCallback(
+    (value: boolean) => {
+      const next: AgendaPanelPreference = value ? 'expanded' : 'collapsed'
+      setPreference(next)
+      writeAgendaPanelPreference(panel, userId, next)
+    },
+    [panel, userId],
+  )
+  const toggle = useCallback(
+    () => setExpanded(!expanded),
+    [expanded, setExpanded],
+  )
+  return { expanded, toggle, setExpanded }
 }

@@ -113,4 +113,20 @@ describe('AgendaDayPanel', () => {
     render(<Harness start="2026-11-23" />)
     expect(screen.getByText(/Feriado: Día de la Soberanía/)).toBeInTheDocument()
   })
+
+  it('un día sin eventos muestra el aviso y «Agregar evento» sin abrir el formulario', () => {
+    render(<Harness start="2026-11-20" />)
+    expect(screen.getByText('No hay eventos este día')).toBeInTheDocument()
+    expect(
+      screen.queryByRole('form', { name: 'Evento nuevo' }),
+    ).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Agregar evento' }))
+    expect(
+      screen.getByRole('form', { name: 'Evento nuevo' }),
+    ).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Día siguiente' }))
+    expect(
+      screen.queryByRole('form', { name: 'Evento nuevo' }),
+    ).not.toBeInTheDocument()
+  })
 })
