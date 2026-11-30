@@ -7,6 +7,17 @@ import { NEW_SLOTS, NEW_SLOT_NAMES, groupNewBySlot } from '../agendaMonth'
 import type { AgendaSuggestions } from '../useAgendaSuggestions'
 import { AgendaNewCard } from './AgendaNewCard'
 
+/** Títulos abreviados de las columnas cuando no entra el nombre completo (AH-10b). */
+const NEW_SLOT_SHORT_NAMES = [
+  'Lun',
+  'Mar',
+  'Mié',
+  'Jue',
+  'Vie',
+  'Sáb',
+  'Dom',
+] as const
+
 interface AgendaNewSectionProps {
   /** Elementos del mes (se filtran los de tipo «nuevo»). */
   items: AgendaItem[]
@@ -77,7 +88,7 @@ function AgendaNewSection({
   return (
     <section aria-label="Nuevos" className="flex flex-col gap-2">
       <h2 className="text-[14px] font-semibold text-text">Nuevos</h2>
-      <div className="grid grid-cols-7 gap-2">
+      <div className="@container grid grid-cols-7 gap-2">
         {Array.from({ length: NEW_SLOTS }, (_, slot) => (
           <div
             key={slot}
@@ -85,8 +96,16 @@ function AgendaNewSection({
             role="group"
             aria-label={NEW_SLOT_NAMES[slot]}
           >
-            <h3 className="px-2 py-1.5 text-center text-[11px] font-semibold text-text-2">
-              {NEW_SLOT_NAMES[slot]}
+            <h3
+              aria-label={NEW_SLOT_NAMES[slot]}
+              className="px-2 py-1.5 text-center text-[11px] font-semibold text-text-2"
+            >
+              <span className="@max-[40rem]:hidden">
+                {NEW_SLOT_NAMES[slot]}
+              </span>
+              <span aria-hidden="true" className="hidden @max-[40rem]:inline">
+                {NEW_SLOT_SHORT_NAMES[slot]}
+              </span>
             </h3>
             {(columns[slot] ?? []).map((item) => (
               <AgendaNewCard
