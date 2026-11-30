@@ -6,7 +6,7 @@ import { useCallback, useState } from 'react'
  * por usuario en ese navegador, igual que la barra lateral
  * (`es.sidebar.<userId>`). No se guarda en la base.
  */
-export type AgendaPanelId = 'detail' | 'side' | 'list'
+export type AgendaPanelId = 'detail' | 'side' | 'list' | 'notes'
 export type AgendaPanelPreference = 'expanded' | 'collapsed'
 
 export function agendaPanelPreferenceKey(
