@@ -1,7 +1,6 @@
 import { toast } from 'sonner'
 import {
   DropdownMenuSub,
-  DropdownMenuSubContent,
   DropdownMenuSubTrigger,
 } from '@/components/ui/dropdown-menu'
 import { Button } from '@/components/ui/button'
@@ -16,7 +15,10 @@ import {
 import { isApiError } from '@/api/errors'
 import { useAuth } from '@/features/auth/AuthProvider'
 import { CLIENT_COLORS } from '@/features/planning/clientColors'
-import { ClientColorMenuItems } from './ClientColorMenuItems'
+import {
+  ClientColorMenuItems,
+  ClientColorSubContent,
+} from './ClientColorMenuItems'
 import { useSetClientCalendarColorMutation } from '@/features/planning/queries'
 
 /**
@@ -47,14 +49,14 @@ function ClientColorSubmenu({
   return (
     <DropdownMenuSub>
       <DropdownMenuSubTrigger>Cambiar color del cliente</DropdownMenuSubTrigger>
-      <DropdownMenuSubContent>
+      <ClientColorSubContent>
         <ClientColorMenuItems
           currentIndex={currentIndex ?? 0}
           onPick={(colorIndex) =>
             onRequest({ clientId, clientName, colorIndex })
           }
         />
-      </DropdownMenuSubContent>
+      </ClientColorSubContent>
     </DropdownMenuSub>
   )
 }

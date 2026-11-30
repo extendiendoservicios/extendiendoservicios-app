@@ -30,7 +30,10 @@ import {
   type WeekBoardBlock,
 } from '@/api/employeeFixed'
 import { formatShortDate, formatTime } from '@/lib/format'
-import { ClientColorMenuItems } from '@/features/planning/components/ClientColorMenuItems'
+import {
+  ClientColorMenuItems,
+  ClientColorSubContent,
+} from '@/features/planning/components/ClientColorMenuItems'
 import {
   employeeFixedKeys,
   useEmployeeFixedPatternQuery,
@@ -307,12 +310,12 @@ function BoardBlockView({
                     <DropdownMenuSubTrigger>
                       Cambiar color
                     </DropdownMenuSubTrigger>
-                    <DropdownMenuSubContent>
+                    <ClientColorSubContent>
                       <ClientColorMenuItems
                         currentIndex={null}
                         onPick={(colorIndex) => onColor(block, colorIndex)}
                       />
-                    </DropdownMenuSubContent>
+                    </ClientColorSubContent>
                   </DropdownMenuSub>
                 )}
                 <DropdownMenuSub>

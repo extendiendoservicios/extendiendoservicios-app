@@ -16,7 +16,6 @@ import {
   DropdownMenuItem,
   DropdownMenuSeparator,
   DropdownMenuSub,
-  DropdownMenuSubContent,
   DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
@@ -28,7 +27,10 @@ import {
   type CalendarNote,
 } from '@/api/employeeCalendarNotes'
 import { ClientColorPicker } from '@/features/clients/components/ClientColorPicker'
-import { ClientColorMenuItems } from '@/features/planning/components/ClientColorMenuItems'
+import {
+  ClientColorMenuItems,
+  ClientColorSubContent,
+} from '@/features/planning/components/ClientColorMenuItems'
 import { formatDateOnly } from '@/features/settings/dateOnly'
 import { checkNoteBody } from '@/features/employees/calendarNotes'
 import {
@@ -284,7 +286,7 @@ function CalendarNoteCell({
           </DropdownMenuItem>
           <DropdownMenuSub>
             <DropdownMenuSubTrigger>Cambiar color</DropdownMenuSubTrigger>
-            <DropdownMenuSubContent>
+            <ClientColorSubContent>
               <DropdownMenuItem
                 disabled={note.color == null}
                 onSelect={() => void changeColor(null)}
@@ -295,7 +297,7 @@ function CalendarNoteCell({
                 currentIndex={note.color}
                 onPick={(index) => void changeColor(index)}
               />
-            </DropdownMenuSubContent>
+            </ClientColorSubContent>
           </DropdownMenuSub>
           <DropdownMenuSeparator />
           <DropdownMenuItem
