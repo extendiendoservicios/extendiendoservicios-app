@@ -48,6 +48,13 @@ vi.mock('@/features/agenda/queries', () => {
     useSetAgendaItemResolvedMutation: mutation,
     useDuplicateAgendaItemMutation: mutation,
     useDeleteAgendaItemMutation: mutation,
+    useUnshareAgendaItemMutation: mutation,
+    useShareAgendaItemMutation: mutation,
+    useAgendaRecipientsQuery: () => ({
+      data: [],
+      isLoading: false,
+      isError: false,
+    }),
   }
 })
 vi.mock('@/features/shifts/components/UpdatedAgo', () => ({

@@ -42,7 +42,9 @@ import {
   AgendaDeleteButton,
   AgendaDuplicateButton,
   AgendaResolvedCheck,
+  AgendaShareButton,
 } from './AgendaItemActions'
+import { AgendaSharedIndicator } from './AgendaSharedIndicator'
 import { SuggestInput } from './SuggestInput'
 
 interface AgendaNewCardProps {
@@ -157,7 +159,10 @@ function AgendaNewCard({
       style={agendaBlockStyle(item.borderColor, item.fillColor)}
       data-testid="agenda-new-card"
     >
-      <p className="text-[13px] font-semibold">{newItemTitle(item)}</p>
+      <div className="flex items-start justify-between gap-1">
+        <p className="text-[13px] font-semibold">{newItemTitle(item)}</p>
+        <AgendaSharedIndicator item={item} />
+      </div>
       {item.clientName && item.clientName !== newItemTitle(item) && (
         <p>{item.clientName}</p>
       )}
@@ -338,6 +343,7 @@ function AgendaNewCard({
       </div>
       <div className="flex flex-wrap items-center gap-2">
         {item && <AgendaDuplicateButton item={item} />}
+        {item && <AgendaShareButton item={item} />}
         {item && <AgendaDeleteButton item={item} />}
       </div>
       <div className="flex justify-end gap-2">

@@ -5,7 +5,9 @@ import { Button } from '@/components/ui/button'
 import type { AgendaItem } from '@/api/agenda'
 import { PrintableLetterhead } from '@/features/print/PrintableLetterhead'
 import '@/features/planning/components/calendarPrint.css'
+import { useAuth } from '@/features/auth/AuthProvider'
 import { agendaBlockStyle, noteVisibleFill } from '../agendaColors'
+import { sharedIndicatorText } from '../agendaShare'
 import {
   NEW_SLOTS,
   eventSummary,
@@ -46,6 +48,12 @@ function AgendaPrintSheet({
   weeks,
   items,
 }: AgendaPrintButtonProps) {
+  const { userId } = useAuth()
+  // AP-14: el texto chico de «compartido» también sale en el papel.
+  const sharedNote = (item: AgendaItem) => {
+    const text = sharedIndicatorText(item, userId)
+    return text ? ` (${text})` : ''
+  }
   const columns = groupNewBySlot(items)
   const notes = notesOf(items)
   const hasNew = columns.some((column) => column.length > 0)
@@ -95,6 +103,11 @@ function AgendaPrintSheet({
                     >
                       {eventPrintLines(event).join(' / ') ||
                         eventSummary(event)}
+                      {sharedNote(event) && (
+                        <span className="text-[6pt] italic">
+                          {sharedNote(event)}
+                        </span>
+                      )}
                     </div>
                   ))}
                 </td>
@@ -127,6 +140,9 @@ function AgendaPrintSheet({
                       <p>$ {formatBudget(item.budget)}</p>
                     )}
                     {item.observation && <p>{item.observation}</p>}
+                    {sharedNote(item) && (
+                      <p className="text-[6pt] italic">{sharedNote(item)}</p>
+                    )}
                   </div>
                 ))}
               </div>
@@ -150,6 +166,9 @@ function AgendaPrintSheet({
               >
                 • {note.body}
                 {note.resolved ? ' (resuelto)' : ''}
+                {sharedNote(note) && (
+                  <span className="text-[6pt] italic">{sharedNote(note)}</span>
+                )}
               </li>
             ))}
           </ul>

@@ -369,7 +369,7 @@ begin
 
   if v_item.owner_id <> auth.uid() then
     raise exception using errcode = 'P0001',
-      message = 'Solo quien creó el elemento puede eliminarlo. Podés quitarlo de tu pizarra.', hint = 'FORBIDDEN';
+      message = 'Solo quien creó el elemento puede eliminarlo. Podés quitarlo de tu agenda.', hint = 'FORBIDDEN';
   end if;
 
   delete from public.agenda_items where id = p_id;

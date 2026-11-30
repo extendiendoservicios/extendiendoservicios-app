@@ -228,7 +228,7 @@ export const adminRoutes: RouteObject[] = [
     handle: {
       screenId: 'ADM-40',
       title: 'Agenda',
-      subtitle: 'Pizarra mensual de la dirección',
+      subtitle: 'Mi agenda personal',
     },
   },
   {
