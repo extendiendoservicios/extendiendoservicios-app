@@ -36,6 +36,8 @@ describe('AgendaNewSection', () => {
     for (const name of NEW_SLOT_NAMES) {
       expect(screen.getByRole('heading', { name })).toBeInTheDocument()
     }
+    // La abreviatura es solo visual: el nombre accesible sigue siendo el completo.
+    expect(screen.getByText('Mié')).toHaveAttribute('aria-hidden', 'true')
     expect(screen.getByRole('group', { name: 'Miércoles' })).toHaveTextContent(
       'Café',
     )
