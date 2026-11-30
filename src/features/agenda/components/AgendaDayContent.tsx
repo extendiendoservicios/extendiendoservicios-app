@@ -62,9 +62,6 @@ function AgendaDayContent({
         </header>
       )}
       <div className="flex flex-col gap-3">
-        {events.length === 0 && editing !== 'new' && (
-          <p className="text-[13px] text-text-3">No hay eventos este día</p>
-        )}
         {events.map((event) =>
           editing === event.id ? (
             <AgendaEventEditor

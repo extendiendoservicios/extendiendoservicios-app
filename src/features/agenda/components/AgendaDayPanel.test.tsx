@@ -116,7 +116,7 @@ describe('AgendaDayPanel', () => {
 
   it('un día sin eventos muestra el aviso y «Agregar evento» sin abrir el formulario', () => {
     render(<Harness start="2026-11-20" />)
-    expect(screen.getByText('No hay eventos este día')).toBeInTheDocument()
+    expect(screen.getByText('No hay eventos este día.')).toBeInTheDocument()
     expect(
       screen.queryByRole('form', { name: 'Evento nuevo' }),
     ).not.toBeInTheDocument()

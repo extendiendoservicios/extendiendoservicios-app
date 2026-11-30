@@ -217,7 +217,7 @@ describe('AgendaPage con paneles plegables', () => {
 
   it('un día sin eventos en el Detalle muestra el aviso y «Agregar evento» sin abrir el formulario, y al cambiar de día se cierra', () => {
     renderPage()
-    expect(screen.getByText('No hay eventos este día')).toBeInTheDocument()
+    expect(screen.getByText('No hay eventos este día.')).toBeInTheDocument()
     expect(
       screen.queryByRole('form', { name: 'Evento nuevo' }),
     ).not.toBeInTheDocument()
@@ -229,7 +229,7 @@ describe('AgendaPage con paneles plegables', () => {
     expect(
       screen.queryByRole('form', { name: 'Evento nuevo' }),
     ).not.toBeInTheDocument()
-    expect(screen.getByText('No hay eventos este día')).toBeInTheDocument()
+    expect(screen.getByText('No hay eventos este día.')).toBeInTheDocument()
   })
 
   it('el panel derecho ordena Notas, Lista y Calculadora', () => {
