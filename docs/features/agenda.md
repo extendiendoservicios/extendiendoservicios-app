@@ -25,6 +25,15 @@ Pizarra mensual de la dirección: `/admin/agenda` (ADM-40), solo dueños y admin
 
 La Agenda navega a `/admin/clientes/nuevo` con `location.state = { agendaPrefill: { agendaItemId, legalName, adminAddress, notes, returnTo } }`. `ClientFormPage` lo lee con `readAgendaClientPrefill` (solo en el alta), precarga razón social, dirección y notas y, al crear el cliente, llama a `mark_agenda_item_client` y vuelve a `returnTo` (la Agenda en el mismo mes). Si el vínculo falla, el cliente igual queda creado y se avisa.
 
+## Detalle de jornada y paneles plegables (P38, AH-01 a AH-13)
+
+- Desde 1024 px la pantalla tiene tres columnas: panel **Detalle de jornada** (20 rem), calendario con «Nuevos» (columna flexible) y panel derecho con **Notas, Lista de empleados y Calculadora**, en ese orden.
+- El Detalle de jornada (`AgendaDayPanel`) muestra lo mismo que el popup del día (`AgendaDayContent`, compartido) con el selector de fechas `AgendaDayPicker` (compartido con la Lista de empleados). Arranca en hoy y es independiente del mes del calendario: si su día cae en otro mes, carga los eventos de ese mes (`useAgendaItemsQuery`) y los feriados de ese año.
+- Clic en un día: con el panel desplegado, el panel pasa a ese día y el día queda marcado en el calendario (`aria-selected`); con el panel plegado, en tablet y en celular se abre el popup.
+- Los dos paneles (`AgendaSidePanel`) se pliegan a una tira con un botón (`aria-expanded`, `aria-controls`, tooltip; el foco queda en el botón). La Lista de empleados se pliega con una flechita a la izquierda de WhatsApp; plegada, WhatsApp sigue copiando el parte del día elegido.
+- Preferencias por usuario en `localStorage` (`agendaPanelPreference.ts`): `es.agenda.detail.<userId>`, `es.agenda.side.<userId>` y `es.agenda.list.<userId>`. Sin preferencia, todo arranca desplegado salvo el Detalle de jornada entre 1024 y 1279 px.
+- Por debajo de 1024 px no hay paneles laterales: se apilan Calendario, Nuevos, Notas, Lista y Calculadora. La impresión no cambia.
+
 ## Pruebas
 
-`agendaColors`, `calculator`, `dailyList` (orden por legajo, formato, parte de WhatsApp con el ejemplo del grupo), `agendaMonth`, `schemas`, `clientPrefill` y los componentes `AgendaCalculator` y `AgendaColorPicker`.
+`agendaColors`, `calculator`, `dailyList` (orden por legajo, formato, parte de WhatsApp con el ejemplo del grupo), `agendaMonth`, `schemas`, `clientPrefill` y los componentes `AgendaCalculator` y `AgendaColorPicker`. Desde P38: `agendaPanelPreference`, `AgendaEmployeeList` (plegable), `AgendaDayPanel` y `AgendaPage` (paneles y clic en el calendario).

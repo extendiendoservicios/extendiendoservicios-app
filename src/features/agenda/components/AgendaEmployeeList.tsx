@@ -1,12 +1,9 @@
-import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
+import { Fragment, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { useQueryClient } from '@tanstack/react-query'
 import {
   Ban,
-  CalendarDays,
   ChevronDown,
-  ChevronLeft,
-  ChevronRight,
   ChevronUp,
   Clock,
   Copy,
@@ -22,14 +19,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Field, FieldLabel } from '@/components/ui/field'
 import { Textarea } from '@/components/ui/textarea'
-import { IconButton, IconButtonGroup } from '@/components/IconButton'
-import { Calendar } from '@/components/ui/calendar'
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from '@/components/ui/popover'
-import { es as esDayPicker } from 'react-day-picker/locale'
+import { IconButton } from '@/components/IconButton'
 import { Skeleton } from '@/components/ui/skeleton'
 import {
   Dialog,
@@ -70,11 +60,6 @@ import {
   canManageShiftTime,
   isShiftCancellable,
 } from '@/features/shifts/permissions'
-import {
-  addDaysToIsoDate,
-  formatDateOnly,
-  localDateToIsoDate,
-} from '@/features/settings/dateOnly'
 import { useWorkdaysByDateQuery } from '@/features/workdays/queries'
 import { agendaBlockStyle } from '../agendaColors'
 import {
@@ -99,6 +84,8 @@ import {
 } from '../queries'
 import { buildWhatsAppText } from '../whatsappText'
 import { AgendaColorDialog } from './AgendaColorPicker'
+import { AgendaDayPicker } from './AgendaDayPicker'
+import { useAgendaPanelState } from '../agendaPanelPreference'
 
 const LINE_MAX_LENGTH = 1000
 
@@ -181,12 +168,6 @@ type RowDialog =
   | { type: 'fixed' }
   | { type: 'new-line' }
   | { type: 'edit-line'; line: AgendaStaffLine }
-
-/** `YYYY-MM-DD` a `Date` local (sin pasar por UTC). */
-function dateOnlyToLocalDate(isoDate: string): Date {
-  const [year = 0, month = 1, day = 1] = isoDate.split('-').map(Number)
-  return new Date(year, month - 1, day)
-}
 
 function truncate(text: string, max: number): string {
   return text.length > max ? `${text.slice(0, max)}…` : text
@@ -482,6 +463,8 @@ function AgendaEmployeeList() {
   const today = todayInBuenosAires()
   const [date, setDate] = useState(today)
   const auth = useAuth()
+  const bodyId = useId()
+  const { expanded, toggle } = useAgendaPanelState('list', auth.userId)
   const actor = { roles: auth.roles, capabilities: auth.capabilities }
   const queryClient = useQueryClient()
 
@@ -533,7 +516,6 @@ function AgendaEmployeeList() {
   } | null>(null)
   const [cancelTarget, setCancelTarget] = useState<ShiftLine | null>(null)
   const [manualText, setManualText] = useState<string | null>(null)
-  const [pickerOpen, setPickerOpen] = useState(false)
   const scrollRef = useRef<HTMLDivElement>(null)
 
   // Al cambiar de día, el scroll interno de la lista vuelve arriba.
@@ -576,105 +558,74 @@ function AgendaEmployeeList() {
         <h2 className="text-[14px] font-semibold text-text">
           Lista de empleados
         </h2>
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          icon={Copy}
-          aria-label="Copiar el parte del día para WhatsApp"
-          disabled={isLoading || entries.length === 0}
-          onClick={() => void copyForWhatsApp()}
-        >
-          WhatsApp
-        </Button>
-      </div>
-      <div className="flex items-center justify-between gap-2">
-        <IconButtonGroup>
-          <IconButton
-            icon={ChevronLeft}
-            aria-label="Día anterior"
-            onClick={() => setDate((current) => addDaysToIsoDate(current, -1))}
-          />
-          <IconButton
-            icon={ChevronRight}
-            aria-label="Día siguiente"
-            onClick={() => setDate((current) => addDaysToIsoDate(current, 1))}
-          />
-          <Popover open={pickerOpen} onOpenChange={setPickerOpen}>
-            <TooltipProvider>
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <PopoverTrigger asChild>
-                    <IconButton icon={CalendarDays} aria-label="Elegir fecha" />
-                  </PopoverTrigger>
-                </TooltipTrigger>
-                <TooltipContent>Elegir fecha</TooltipContent>
-              </Tooltip>
-            </TooltipProvider>
-            <PopoverContent align="start" className="w-auto p-0">
-              <Calendar
-                mode="single"
-                locale={esDayPicker}
-                weekStartsOn={1}
-                selected={dateOnlyToLocalDate(date)}
-                defaultMonth={dateOnlyToLocalDate(date)}
-                onSelect={(picked) => {
-                  if (picked) {
-                    setDate(localDateToIsoDate(picked))
-                    setPickerOpen(false)
+        <div className="flex items-center gap-1">
+          <TooltipProvider>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <IconButton
+                  icon={expanded ? ChevronUp : ChevronDown}
+                  aria-label={
+                    expanded ? 'Plegar la lista' : 'Desplegar la lista'
                   }
-                }}
-              />
-            </PopoverContent>
-          </Popover>
-        </IconButtonGroup>
-        <p className="text-[13px] font-semibold text-text capitalize">
-          {formatDateOnly(date)}
-        </p>
-        {date !== today && (
+                  aria-expanded={expanded}
+                  aria-controls={bodyId}
+                  onClick={toggle}
+                />
+              </TooltipTrigger>
+              <TooltipContent>
+                {expanded ? 'Plegar la lista' : 'Desplegar la lista'}
+              </TooltipContent>
+            </Tooltip>
+          </TooltipProvider>
           <Button
             type="button"
             variant="ghost"
             size="sm"
-            onClick={() => setDate(today)}
+            icon={Copy}
+            aria-label="Copiar el parte del día para WhatsApp"
+            disabled={isLoading || entries.length === 0}
+            onClick={() => void copyForWhatsApp()}
           >
-            Hoy
+            WhatsApp
           </Button>
-        )}
+        </div>
       </div>
+      <div id={bodyId} hidden={!expanded} className="flex flex-col gap-3">
+        <AgendaDayPicker date={date} today={today} onChange={setDate} />
 
-      <div
-        ref={scrollRef}
-        data-testid="agenda-employee-scroll"
-        className="-mx-1 max-h-[70vh] overflow-y-auto px-1 py-0.5 lg:max-h-[26rem]"
-      >
-        {isLoading ? (
-          <Skeleton className="h-24" />
-        ) : assignmentsQuery.isError || staffQuery.isError ? (
-          <p role="alert" className="text-[12.5px] text-danger">
-            No pudimos cargar la lista del día.
-          </p>
-        ) : entries.length === 0 ? (
-          <p className="text-[12.5px] text-text-3">No hay personal activo.</p>
-        ) : (
-          <ul className="flex flex-col gap-2">
-            {entries.map((entry) => (
-              <StaffRow
-                key={entry.employeeId}
-                entry={entry}
-                day={date}
-                workday={workdays.get(entry.employeeId)}
-                canChangeTime={canManageShiftTime(actor)}
-                canCancel={canCancelShift(actor)}
-                onChangeTime={(row, shift) =>
-                  setTimeTarget({ entry: row, shift })
-                }
-                onCancel={setCancelTarget}
-                onColor={changeColor}
-              />
-            ))}
-          </ul>
-        )}
+        <div
+          ref={scrollRef}
+          data-testid="agenda-employee-scroll"
+          className="-mx-1 max-h-[70vh] overflow-y-auto px-1 py-0.5 lg:max-h-[26rem]"
+        >
+          {isLoading ? (
+            <Skeleton className="h-24" />
+          ) : assignmentsQuery.isError || staffQuery.isError ? (
+            <p role="alert" className="text-[12.5px] text-danger">
+              No pudimos cargar la lista del día.
+            </p>
+          ) : entries.length === 0 ? (
+            <p className="text-[12.5px] text-text-3">No hay personal activo.</p>
+          ) : (
+            <ul className="flex flex-col gap-2">
+              {entries.map((entry) => (
+                <StaffRow
+                  key={entry.employeeId}
+                  entry={entry}
+                  day={date}
+                  workday={workdays.get(entry.employeeId)}
+                  canChangeTime={canManageShiftTime(actor)}
+                  canCancel={canCancelShift(actor)}
+                  onChangeTime={(row, shift) =>
+                    setTimeTarget({ entry: row, shift })
+                  }
+                  onCancel={setCancelTarget}
+                  onColor={changeColor}
+                />
+              ))}
+            </ul>
+          )}
+        </div>
       </div>
 
       {timeTarget && (
