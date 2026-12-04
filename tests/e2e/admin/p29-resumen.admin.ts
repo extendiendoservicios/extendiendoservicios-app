@@ -17,7 +17,7 @@ import { interceptMapRequests } from '../../fixtures/ui.ts'
 // P29.6 (P29.3: OG-01, OG-02, OG-03), escritorio 1280 px: el Resumen de administración.
 //   - OG-02: cerrar un aviso de «Requiere atención» con la ✕, verlo en «Ver cerrados (N)», reabrirlo
 //     y comprobar que el cierre vale para toda la administración (segunda sesión, la del dueño).
-//   - OG-03: la demora avisada es una alerta; «Estoy en camino» no.
+//   - OG-03: la demora avisada es una alerta; «Estoy en camino» es un aviso verde (P32 OJ-04, D-09).
 //   - OG-01: el selector «Hoy / Todos los clientes» del mapa y su contador «N clientes · M sedes».
 // Los avisos dependen de la hora del día, así que se arman con franjas fijas (00:04–00:05, ya
 // terminó) o que arrancan dentro de 40 minutos (se saltea pasadas las 22:00). Empleados: empleado3,
@@ -167,7 +167,7 @@ test.describe('OG-03 · demoras avisadas en «Requiere atención»', () => {
   )
 
   test(
-    'una demora avisada es una alerta amarilla con los minutos y el motivo; «Estoy en camino» no lo es; fichar el inicio la saca y la ✕ la cierra',
+    'una demora avisada es una alerta amarilla con los minutos y el motivo; «Estoy en camino» es un aviso verde (P32 OJ-04); fichar el inicio la saca y la ✕ la cierra',
     cubre('RB-A06', 'RB-A07', 'RB-E05', 'AJ-02', 'OG-03'),
     async ({ page }) => {
       test.setTimeout(240_000)
@@ -227,11 +227,17 @@ test.describe('OG-03 · demoras avisadas en «Requiere atención»', () => {
           await expect(aviso).toHaveClass(/border-warning-border/)
         })
 
-        await test.step('«Estoy en camino» no es una alerta: solo hay las dos demoras', async () => {
-          await expect(abiertas).toHaveCount(2)
+        await test.step('«Estoy en camino» (P32 OJ-04, D-09) es un aviso verde si llega a horario: se suma a las dos demoras, que siguen en amarillo', async () => {
+          await expect(abiertas).toHaveCount(3)
+          const enCaminoAviso = abiertas.filter({
+            hasText: nombreDe('empleado3'),
+          })
+          await expect(enCaminoAviso).toContainText('En camino')
+          // Llega 10 min después de avisar y el turno empieza 40 min o más después: verde.
+          await expect(enCaminoAviso).toHaveClass(/border-success/)
           await expect(
-            abiertas.filter({ hasText: nombreDe('empleado3') }),
-          ).toHaveCount(0)
+            abiertas.filter({ hasText: nombreDe('empleado5') }),
+          ).toHaveClass(/border-warning-border/)
         })
 
         await test.step('con la ✕ se cierra la demora y pasa a «Ver cerrados»', async () => {

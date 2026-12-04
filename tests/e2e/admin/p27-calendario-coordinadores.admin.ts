@@ -290,15 +290,16 @@ test.describe('jornada del coordinador desde la administración (OD-04 a OD-06)'
           expect(data?.corrected).toBe(true)
         })
 
-        await test.step('OD-05: Supervisiones tiene la pestaña «Jornadas» después de «Calificaciones» y lista la jornada', async () => {
+        await test.step('OD-05: Supervisiones tiene la pestaña «Jornadas» al final (después de «Calificaciones» y «Sin supervisar», P35 D-06) y lista la jornada', async () => {
           await page.goto('/admin/supervisiones')
           const pestanas = page.getByRole('tab')
           await expect(pestanas).toHaveText([
             'Supervisiones',
             'Calificaciones',
+            /^Sin supervisar/,
             'Jornadas',
           ])
-          await pestanas.nth(2).click()
+          await pestanas.nth(3).click()
           await expect(page).toHaveURL(/pestana=jornadas/)
           await expect(
             page.getByRole('combobox', { name: 'Filtrar por coordinador' }),

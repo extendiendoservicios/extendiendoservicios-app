@@ -19,19 +19,16 @@
 
 import { execSync } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
-import { existsSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs'
+import { unlinkSync, writeFileSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { getAdminDb } from './accounts.ts'
 import { minutesSinceMidnightAR } from './dates.ts'
-import { requireE2eEnv } from './env.ts'
 import { sessionClient } from './scenario.ts'
+import { verificarProyecto } from './sql.ts'
 
 const RAIZ = fileURLToPath(new URL('../..', import.meta.url))
-
-/** Ref de producción (`App`): jamás se purga ahí. */
-const REF_PRODUCCION = 'fysuppdadwvabrjpnnoh'
 
 export interface InsumoCreado {
   id: string
@@ -56,29 +53,6 @@ export interface OpcionesInsumo {
 
 function azar(): string {
   return randomBytes(3).toString('hex')
-}
-
-/** Ref del proyecto de `VITE_SUPABASE_URL` (por ejemplo `anesttvrnpsaaaxaquce`). */
-function refDeLaUrl(): string {
-  const host = new URL(requireE2eEnv().supabaseUrl).hostname
-  return host.split('.')[0]
-}
-
-/** Falla si el proyecto vinculado de la CLI no es el de las variables de entorno (o es producción). */
-function verificarProyecto(): void {
-  const ref = refDeLaUrl()
-  if (ref === REF_PRODUCCION) {
-    throw new Error('Las pruebas de insumos no corren contra producción.')
-  }
-  const archivo = path.join(RAIZ, 'supabase', '.temp', 'project-ref')
-  const vinculado = existsSync(archivo)
-    ? readFileSync(archivo, 'utf8').trim()
-    : ''
-  if (vinculado !== ref) {
-    throw new Error(
-      `El proyecto vinculado de la CLI (${vinculado || 'ninguno'}) no es el de VITE_SUPABASE_URL (${ref}): no se purga nada.`,
-    )
-  }
 }
 
 function sqlPurga(prefijos: readonly string[]): string {
@@ -157,7 +131,14 @@ export async function esperarMinutoNuevo(
 }
 
 /** Marcas de las suites que crean datos de Insumos (para el barrido previo de residuos). */
-export const MARCAS_INSUMOS = ['adm', 'emp', 'sup', 'permstock', 'p29'] as const
+export const MARCAS_INSUMOS = [
+  'adm',
+  'emp',
+  'sup',
+  'permstock',
+  'p29',
+  'p28i',
+] as const
 
 /** `true` si quedó algo de Insumos con prefijo `e2e-` (una corrida cortada a la mitad). */
 export async function hayResiduosDeInsumos(
@@ -209,7 +190,7 @@ export async function purgarInsumosE2e(
         if (error) notas.push(`imágenes: ${error.message}`)
       }
     }
-    verificarProyecto()
+    const canal = verificarProyecto()
     const archivo = path.join(os.tmpdir(), `purga-insumos-${azar()}.sql`)
     writeFileSync(archivo, sqlPurga(prefijos), 'utf8')
     try {
@@ -219,7 +200,7 @@ export async function purgarInsumosE2e(
         '.bin',
         process.platform === 'win32' ? 'supabase.cmd' : 'supabase',
       )
-      execSync(`"${cli}" db query --linked -f "${archivo}"`, {
+      execSync(`"${cli}" db query ${canal} -f "${archivo}"`, {
         cwd: RAIZ,
         stdio: 'pipe',
         timeout: 120_000,

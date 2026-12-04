@@ -48,6 +48,7 @@ export type SuiteExterna =
   | '102-p29.permissions.ts'
   | '103-p30.permissions.ts'
   | '104-p31.permissions.ts'
+  | '105-p37-agenda.permissions.ts'
 
 export const COBERTURA_EXTERNA: {
   tablas: Record<string, SuiteExterna>
@@ -56,6 +57,11 @@ export const COBERTURA_EXTERNA: {
   buckets: Record<string, SuiteExterna>
 } = {
   tablas: {
+    // Agenda (0092, 0093 y 0095, P37 y P40): cada elemento es de su autor y de quien se lo compartió; solo leen dueño y administradores; se escribe con las RPC `save_`, `delete_`, `share_` y `unshare_agenda_*`.
+    agenda_items: '105-p37-agenda.permissions.ts',
+    agenda_item_shares: '105-p37-agenda.permissions.ts',
+    agenda_employee_colors: '105-p37-agenda.permissions.ts',
+    agenda_staff_lines: '105-p37-agenda.permissions.ts',
     // Observaciones del calendario del empleado (0088, P31.1, D-08): solo dueño y administradores; se escribe con las RPC `save_` y `delete_employee_calendar_note`.
     employee_calendar_notes: '104-p31.permissions.ts',
     // Pizarra semanal de la ficha (0087, P30.1, OH-07): solo la dirección y la administración leen; se escribe con `save_employee_week_board`.
@@ -85,6 +91,8 @@ export const COBERTURA_EXTERNA: {
     supply_shortage_reports: '95-insumos.permissions.ts',
   },
   vistas: {
+    // Lectura de la Agenda con autor y destinatarios (0095, P40, AP-14): security invoker, la misma regla que la tabla.
+    v_agenda_items: '105-p37-agenda.permissions.ts',
     // Próximos 7 días del coordinador (0088, P31.1, D-09): solo el rol coordinador.
     v_supervisor_upcoming: '104-p31.permissions.ts',
     v_shift_media: '90-evidencia.permissions.ts',
@@ -105,6 +113,18 @@ export const COBERTURA_EXTERNA: {
     v_withdrawal_site_options_admin: '95-insumos.permissions.ts',
   },
   rpc: {
+    // Agenda (0092, 0093 y 0095, P37 y P40): solo dueño y administradores; lo personal es de su autor.
+    save_agenda_item: '105-p37-agenda.permissions.ts',
+    delete_agenda_item: '105-p37-agenda.permissions.ts',
+    set_agenda_item_resolved: '105-p37-agenda.permissions.ts',
+    duplicate_agenda_item_to_next_month: '105-p37-agenda.permissions.ts',
+    mark_agenda_item_client: '105-p37-agenda.permissions.ts',
+    share_agenda_item: '105-p37-agenda.permissions.ts',
+    unshare_agenda_item: '105-p37-agenda.permissions.ts',
+    set_agenda_employee_color: '105-p37-agenda.permissions.ts',
+    set_agenda_employee_fixed_line: '105-p37-agenda.permissions.ts',
+    save_agenda_staff_line: '105-p37-agenda.permissions.ts',
+    delete_agenda_staff_line: '105-p37-agenda.permissions.ts',
     // Observaciones del 23 nov (0088, P31.1): observaciones del calendario del empleado
     save_employee_calendar_note: '104-p31.permissions.ts',
     delete_employee_calendar_note: '104-p31.permissions.ts',

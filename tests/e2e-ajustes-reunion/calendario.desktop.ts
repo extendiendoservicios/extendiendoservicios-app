@@ -40,11 +40,18 @@ async function menuAbierto(page: Page): Promise<void> {
   await expect(
     page.getByRole('button', { name: 'Contraer menú' }),
   ).toBeVisible()
-  const ancho = await page
-    .locator('aside')
-    .first()
-    .evaluate((el) => el.getBoundingClientRect().width)
-  expect(ancho, 'ancho del menú lateral abierto').toBe(236)
+  // El menú anima su ancho al expandirse: se espera a que termine la transición (si se mide a
+  // mitad de camino da un valor intermedio, p. ej. 182 en vez de 236).
+  await expect
+    .poll(
+      () =>
+        page
+          .locator('aside')
+          .first()
+          .evaluate((el) => el.getBoundingClientRect().width),
+      { message: 'ancho del menú lateral abierto' },
+    )
+    .toBe(236)
 }
 
 test(
