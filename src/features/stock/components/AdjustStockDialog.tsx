@@ -27,7 +27,9 @@ import type { StockItem } from '@/api/stock'
 import { useAdjustStockMutation } from '@/features/stock/queries'
 import {
   ADJUSTMENT_REASONS,
+  OTHER_REASON_MAX,
   adjustValuesToDelta,
+  adjustValuesToNote,
   buildAdjustSchema,
   type AdjustFormValues,
 } from '@/features/stock/schemas'
@@ -39,11 +41,12 @@ const EMPTY_VALUES = {
   qty: '',
   reason: '' as unknown as AdjustFormValues['reason'],
   note: '',
+  otherReason: '',
 }
 
 /**
  * Ajustar (IS-10): el número no se pisa, se registra un ajuste `+` o `−` con
- * motivo obligatorio (y observación obligatoria con «Otro»). Queda en el
+ * motivo obligatorio (con «Otro», el motivo se escribe en un campo propio). Queda en el
  * historial del artículo.
  */
 function AdjustStockDialog({
@@ -86,7 +89,7 @@ function AdjustStockDialog({
         supplyId: item.id,
         delta: adjustValuesToDelta(values),
         reason: values.reason,
-        note: values.note.trim() || null,
+        note: adjustValuesToNote(values),
       })
       const after = result.lines[0]?.stockAfter
       toast.success(
@@ -185,18 +188,36 @@ function AdjustStockDialog({
             {errors.reason && <FieldError>{errors.reason.message}</FieldError>}
           </Field>
 
-          <Field data-invalid={Boolean(errors.note) || undefined}>
-            <FieldLabel htmlFor="adjust-note">
-              Observación{reason === 'other' ? '' : ' (opcional)'}
-            </FieldLabel>
-            <Textarea
-              id="adjust-note"
-              rows={3}
-              aria-invalid={Boolean(errors.note)}
-              {...register('note')}
-            />
-            {errors.note && <FieldError>{errors.note.message}</FieldError>}
-          </Field>
+          {reason === 'other' ? (
+            <Field data-invalid={Boolean(errors.otherReason) || undefined}>
+              <FieldLabel htmlFor="adjust-other-reason">
+                Escribí el motivo
+              </FieldLabel>
+              <Input
+                id="adjust-other-reason"
+                autoComplete="off"
+                maxLength={OTHER_REASON_MAX}
+                aria-invalid={Boolean(errors.otherReason)}
+                {...register('otherReason')}
+              />
+              {errors.otherReason && (
+                <FieldError>{errors.otherReason.message}</FieldError>
+              )}
+            </Field>
+          ) : (
+            <Field data-invalid={Boolean(errors.note) || undefined}>
+              <FieldLabel htmlFor="adjust-note">
+                Observación (opcional)
+              </FieldLabel>
+              <Textarea
+                id="adjust-note"
+                rows={3}
+                aria-invalid={Boolean(errors.note)}
+                {...register('note')}
+              />
+              {errors.note && <FieldError>{errors.note.message}</FieldError>}
+            </Field>
+          )}
 
           <DialogFooter className="mt-2">
             <Button

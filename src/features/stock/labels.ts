@@ -4,7 +4,7 @@ import type {
   StockMovementLine,
 } from '@/api/stock'
 import { formatShortDate, formatTime } from '@/lib/format'
-import { adjustmentReasonLabel } from '@/features/stock/schemas'
+import { adjustmentReasonText } from '@/features/stock/schemas'
 import { formatMoney } from '@/features/stock/money'
 
 /**
@@ -90,12 +90,14 @@ export function describeMovementPlace(line: StockMovementLine): string | null {
 /** Observación de un movimiento: motivo del ajuste, proveedor, comprobante y nota. */
 export function describeMovementNote(line: StockMovementLine): string | null {
   const parts: string[] = []
+  // P42.2: con «Otro» el motivo es el texto escrito y no se repite como nota.
+  const writtenReason = line.kind === 'adjustment' && line.reason === 'other'
   if (line.kind === 'adjustment' && line.reason) {
-    parts.push(adjustmentReasonLabel(line.reason))
+    parts.push(adjustmentReasonText(line.reason, line.note))
   }
   if (line.supplier) parts.push(`Proveedor: ${line.supplier}`)
   if (line.documentNumber) parts.push(`Comprobante: ${line.documentNumber}`)
-  if (line.note) parts.push(line.note)
+  if (line.note && !writtenReason) parts.push(line.note)
   return parts.length === 0 ? null : parts.join(' · ')
 }
 
