@@ -955,7 +955,7 @@ semana**, por el límite de Log Ingestion del plan gratis de Supabase (ver 14.1)
   `perm` ~30 a 40, `dueno` ~3, `ajustes` ~12, más la preparación de cada job; medido el 4 dic 2026); la meta de 15 minutos de F18 se
   cambió por una corrida estable. Lo confirma la segunda corrida manual. Cada job tiene su
   `timeout-minutes` (4 dic 2026: `admin` 50, `admin-edge` y `perm` 45, `emp-movil` 35, `emp-webkit` y `sup` 30, `ajustes` 20,
-  `admin-a11y` 15, `dueno` 10, `build` y `barrido` 8, `guarda` 2). Los jobs corren en `ubuntu-24.04`, no en
+  `admin-a11y` 15, `dueno` 10, `barrido` 20, `build` 8, `guarda` 2). Los jobs corren en `ubuntu-24.04`, no en
   `ubuntu-latest` (la 26.04 no está soportada por Playwright 1.63: WebKit no arrancaba por falta de `libicu*.so.74`). El workflow fija `TZ=America/Argentina/Buenos_Aires` (los
   runners están en UTC).
 - **Una corrida a la vez:** `concurrency: e2e-app-dev` sin cancelar la que está en

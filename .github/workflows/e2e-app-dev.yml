@@ -35,7 +35,7 @@ name: E2E App_dev
 # dueño ~3, ajustes ~12, más preparación de cada job; medido en la corrida del 4 dic 2026: admin
 # hizo 177 de 211 pruebas en 30 min y admin-edge 97 de 189 en 20 min, con 2 workers).
 # Topes (`timeout-minutes`): admin 50, admin-edge 45, perm 45, emp-movil 35, emp-webkit 30,
-# sup 30, ajustes 20, admin-a11y 15, dueno 10, build y barrido 8, guarda 2.
+# sup 30, ajustes 20, admin-a11y 15, dueno 10, barrido 20, build 8, guarda 2.
 #
 # IMAGEN DEL RUNNER. Todos los jobs usan `ubuntu-24.04` y no `ubuntu-latest`: desde noviembre 2026
 # `ubuntu-latest` es la 26.04 y Playwright 1.63 no la soporta (WebKit no arrancaba: faltaban
@@ -188,7 +188,8 @@ jobs:
     name: barrido y cuentas fijas
     needs: guarda
     runs-on: ubuntu-24.04
-    timeout-minutes: 8
+    # 4 dic 2026: con muchos residuos de corridas cortadas el barrido pasó los 8 min.
+    timeout-minutes: 20
     steps:
       - name: Descargar el código (develop, o la rama elegida a mano)
         uses: actions/checkout@v7
