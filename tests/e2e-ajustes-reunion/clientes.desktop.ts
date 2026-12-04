@@ -237,13 +237,17 @@ test(
         await expect(
           hoja.getByRole('row', { name: /Horas totales/ }),
         ).toContainText('7 h')
-        // Una sola firma (el responsable de administración), no dos como en la asistencia.
+        // OD-18: como todos los informes, lleva el pie de conformidad con dos firmas: el
+        // responsable de administración y el cliente.
         await expect(
           hoja.getByText('Responsable (administración)'),
         ).toBeVisible()
-        await expect(hoja.getByText('Firma', { exact: true })).toHaveCount(1)
+        await expect(
+          hoja.getByRole('paragraph').filter({ hasText: /^Cliente$/ }),
+        ).toBeVisible()
+        await expect(hoja.getByText('Firma', { exact: true })).toHaveCount(2)
         await expect(hoja.getByText('Aclaración', { exact: true })).toHaveCount(
-          1,
+          2,
         )
 
         await hoja
@@ -256,8 +260,9 @@ test(
 
       await test.step('AJ-10: «Horas (mes)» en Clientes coincide con el resumen del mes en curso', async () => {
         await page.goto('/admin/clientes')
+        // OD-21: el listado se agrupa por categoría, una tabla (y un encabezado) por grupo.
         await expect(
-          page.getByRole('columnheader', { name: 'Horas (mes)' }),
+          page.getByRole('columnheader', { name: 'Horas (mes)' }).first(),
         ).toBeVisible()
         await page
           .getByPlaceholder('Buscar por nombre o CUIT…')
@@ -277,48 +282,58 @@ test(
   },
 )
 
-test(
-  'la pestaña «Resumen de servicios» y la lista de Clientes no desbordan a 390 px',
-  cubre('RB-A06', 'RB-X05', 'P-102'),
-  async ({ page }) => {
-    const hoy = todayAR()
-    const sc = new Scenario()
-    try {
-      const cliente = await sc.client('resumen-390')
-      const sede = await sc.site(cliente.id, 'resumen-390')
-      await cargarJornada(sc, {
-        cliente,
-        sede,
-        fecha: hoy,
-        franja: { start: '08:00', end: '11:00' },
-        quien: 'empleado3',
-        entrada: '08:00',
-        salida: '11:00',
-      })
-      await page.setViewportSize({ width: 390, height: 844 })
-      await page.goto(`/admin/clientes/${cliente.id}?pestana=resumen`)
-      await expect(
-        page.getByRole('region', { name: 'Totales del período' }),
-      ).toHaveText(
-        /Turnos realizados\s*1\s*Empleados distintos\s*1\s*Horas totales\s*3 h/,
-      )
-      await expect(
-        page.getByRole('button', { name: 'Descargar resumen' }),
-      ).toBeVisible()
-      await expectNoHorizontalScroll(page)
+// OF-17: las tarjetas solo salen en un celular real (táctil y de menos de 768 px); sin puntero
+// grueso la lista sigue siendo una tabla aunque la ventana mida 390 px.
+test.describe('en el celular', () => {
+  test.use({
+    viewport: { width: 390, height: 844 },
+    isMobile: true,
+    hasTouch: true,
+  })
 
-      // En tarjetas, la lista de Clientes rotula la columna con el mes en curso.
-      await page.goto('/admin/clientes')
-      await page
-        .getByPlaceholder('Buscar por nombre o CUIT…')
-        .fill(cliente.name)
-      const tarjeta = page.getByText(cliente.name).first()
-      await expect(tarjeta).toBeVisible()
-      await expect(page.getByText(/Horas de [a-zñ]+/).first()).toBeVisible()
-      await expect(page.getByText('3 h').first()).toBeVisible()
-      await expectNoHorizontalScroll(page)
-    } finally {
-      expect(await sc.cleanup(), 'limpieza').toEqual([])
-    }
-  },
-)
+  test(
+    'la pestaña «Resumen de servicios» y la lista de Clientes no desbordan a 390 px',
+    cubre('RB-A06', 'RB-X05', 'P-102'),
+    async ({ page }) => {
+      const hoy = todayAR()
+      const sc = new Scenario()
+      try {
+        const cliente = await sc.client('resumen-390')
+        const sede = await sc.site(cliente.id, 'resumen-390')
+        await cargarJornada(sc, {
+          cliente,
+          sede,
+          fecha: hoy,
+          franja: { start: '08:00', end: '11:00' },
+          quien: 'empleado3',
+          entrada: '08:00',
+          salida: '11:00',
+        })
+        await page.setViewportSize({ width: 390, height: 844 })
+        await page.goto(`/admin/clientes/${cliente.id}?pestana=resumen`)
+        await expect(
+          page.getByRole('region', { name: 'Totales del período' }),
+        ).toHaveText(
+          /Turnos realizados\s*1\s*Empleados distintos\s*1\s*Horas totales\s*3 h/,
+        )
+        await expect(
+          page.getByRole('button', { name: 'Descargar resumen' }),
+        ).toBeVisible()
+        await expectNoHorizontalScroll(page)
+
+        // En tarjetas, la lista de Clientes rotula la columna con el mes en curso.
+        await page.goto('/admin/clientes')
+        await page
+          .getByPlaceholder('Buscar por nombre o CUIT…')
+          .fill(cliente.name)
+        const tarjeta = page.getByText(cliente.name).first()
+        await expect(tarjeta).toBeVisible()
+        await expect(page.getByText(/Horas de [a-zñ]+/).first()).toBeVisible()
+        await expect(page.getByText('3 h').first()).toBeVisible()
+        await expectNoHorizontalScroll(page)
+      } finally {
+        expect(await sc.cleanup(), 'limpieza').toEqual([])
+      }
+    },
+  )
+})
