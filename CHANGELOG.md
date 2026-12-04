@@ -7,6 +7,19 @@ y este proyecto sigue [Versionado Semántico](https://semver.org/lang/es/) (ADR-
 
 ## [Sin publicar]
 
+## [0.40.0] - 2026-12-04
+
+Hoja impresa de jornadas del coordinador reordenada (P42.1), motivo escrito al ajustar stock (P42.2) y notas de la Agenda que se actualizan al instante (P42.3). Migración 0097.
+
+### Agregado
+
+- Agenda: las notas, eventos y Nuevos se actualizan al instante para todas las personas que los tienen, sin esperar el minuto. Si alguien está escribiendo en una nota y otra persona la cambia, no se le borra lo que escribe: al salir del campo aparece «Otra persona cambió esta nota», con «Ver su versión» o «Guardar la mía».
+- Insumos: al ajustar stock con el motivo «Otro» aparece «Escribí el motivo». Ese texto se ve como motivo en Movimientos, en el historial del artículo y en el Excel.
+
+### Cambiado
+
+- Hoja de asistencia de un coordinador: la sección de jornadas tiene columnas Fecha, Detalle, Personal supervisado, Inicio, Fin, Pausas, Duración y Horas netas. La fila de la jornada va sombreada y dice cuántas supervisiones tuvo y cuánto duraron. Cada supervisión tiene su horario y su duración en columnas y las personas del turno. La palabra «informativo» se reemplaza por una nota al pie: la duración de las supervisiones está incluida en la jornada y no se suma al total.
+
 ## [0.39.0] - 2026-11-30
 
 Agenda personal con «Compartir con la agenda de…» (P40), Notas plegable (P38.3) y menú de colores en columnas (P39.4). Migración 0095.
