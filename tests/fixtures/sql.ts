@@ -31,7 +31,7 @@ function refVinculado(): string {
 
 /**
  * Cómo se puede hablar con la base: con el proyecto vinculado de la CLI (local) o, si no hay
- * vínculo, con `--project-ref` y el `SUPABASE_ACCESS_TOKEN` del entorno (CI). Si no hay ninguno de
+ * vínculo, con `--linked --project-ref` y el `SUPABASE_ACCESS_TOKEN` del entorno (CI; la CLI exige los dos flags juntos). Si no hay ninguno de
  * los dos devuelve `null`: los tests que necesitan SQL directo se saltean (`motivoSinCanalSql`).
  */
 function canalSql(): string | null {
@@ -42,7 +42,7 @@ function canalSql(): string | null {
     // Hay un proyecto vinculado, pero es otro: nunca se ejecuta nada ahí.
     return null
   }
-  if (process.env.SUPABASE_ACCESS_TOKEN) return `--project-ref ${ref}`
+  if (process.env.SUPABASE_ACCESS_TOKEN) return `--linked --project-ref ${ref}`
   return null
 }
 
