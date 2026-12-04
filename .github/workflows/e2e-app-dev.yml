@@ -31,10 +31,11 @@ name: E2E App_dev
 #                                     corre los lunes, ver MATRIZ DE PERMISOS)
 #                            al final: dueno, y después ajustes
 #
-# Tiempo estimado de la corrida completa: 55 a 70 minutos (tanda 1 ~15 a 20, tanda 2 ~12 a 15,
-# perm ~8, dueño ~2, ajustes ~11, más preparación de cada job; medido en la corrida del 3 dic 2026).
-# Topes (`timeout-minutes`): admin 30, emp-movil 30, admin-edge 20, admin-a11y 15, emp-webkit 25,
-# sup 25, perm 25, ajustes 20, dueno 10, build y barrido 8, guarda 2.
+# Tiempo estimado de la corrida completa: 2 a 2,5 horas (tanda 1 ~40, tanda 2 ~40, perm ~30 a 40,
+# dueño ~3, ajustes ~12, más preparación de cada job; medido en la corrida del 4 dic 2026: admin
+# hizo 177 de 211 pruebas en 30 min y admin-edge 97 de 189 en 20 min, con 2 workers).
+# Topes (`timeout-minutes`): admin 50, admin-edge 45, perm 45, emp-movil 35, emp-webkit 30,
+# sup 30, ajustes 20, admin-a11y 15, dueno 10, build y barrido 8, guarda 2.
 #
 # IMAGEN DEL RUNNER. Todos los jobs usan `ubuntu-24.04` y no `ubuntu-latest`: desde noviembre 2026
 # `ubuntu-latest` es la 26.04 y Playwright 1.63 no la soporta (WebKit no arrancaba: faltaban
@@ -206,7 +207,7 @@ jobs:
     name: admin (chromium y mobile)
     needs: [build, barrido]
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 50
     env:
       E2E_CONJUNTO: base
       # El barrido lo hizo el job `barrido`: acá nadie borra datos de otra suite.
@@ -262,7 +263,7 @@ jobs:
     # Tanda 2: espera a la tanda 1 (aunque haya fallado) para no cargar App_dev con siete suites.
     if: ${{ !cancelled() && needs.build.result == 'success' && needs.barrido.result == 'success' }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 45
     env:
       E2E_CONJUNTO: edge
       E2E_SKIP_SWEEP: '1'
@@ -367,7 +368,7 @@ jobs:
     name: empleado en celular (chromium)
     needs: [build, barrido]
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 35
     env:
       E2E_CONJUNTO: emp-movil
       E2E_SKIP_SWEEP: '1'
@@ -421,7 +422,7 @@ jobs:
     runs-on: ubuntu-24.04
     # 25: sin caché, instalar las dependencias de WebKit por apt llegó a tardar más de 12 minutos
     # (segunda corrida manual, 5 oct 2026).
-    timeout-minutes: 25
+    timeout-minutes: 30
     env:
       E2E_CONJUNTO: emp-webkit
       E2E_SKIP_SWEEP: '1'
@@ -471,7 +472,7 @@ jobs:
     name: supervisor y e2e-auth
     needs: [build, barrido]
     runs-on: ubuntu-24.04
-    timeout-minutes: 25
+    timeout-minutes: 30
     env:
       E2E_CONJUNTO: sup
       E2E_SKIP_SWEEP: '1'
@@ -541,7 +542,7 @@ jobs:
     needs: [guarda, build, barrido, admin-edge, emp-webkit, admin-a11y]
     if: ${{ !cancelled() && needs.build.result == 'success' && needs.barrido.result == 'success' && needs.guarda.outputs.correr_perm == 'true' }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 25
+    timeout-minutes: 45
     env:
       E2E_CONJUNTO: perm
       E2E_SKIP_SWEEP: '1'
