@@ -10,6 +10,8 @@ import {
   buildAttendanceSheet,
   buildWorkdaysSection,
   sumWorkdayMinutes,
+  SUPERVISIONS_SHEET_NOTE,
+  workdaySupervisionsSummary,
   WORKDAYS_CONSENT_TEXT,
   WORKDAYS_SHEET_TITLE,
 } from './detailSheet'
@@ -23,45 +25,104 @@ const coordinator = {
 }
 
 describe('hoja de jornadas del coordinador (CJ-13, CJ-14, CJ-19)', () => {
-  it('una fila por día con inicio, fin, pausas y horas netas, y debajo sus supervisiones', () => {
-    const section = buildWorkdaysSection([makeWorkday()], 'Total del período')
+  it('una fila sombreada por día y, debajo, sus supervisiones en sus columnas (P42.1)', () => {
+    const section = buildWorkdaysSection(
+      [makeWorkday()],
+      'Total del período',
+      undefined,
+      undefined,
+      { s1: ['Ana Pérez', 'Luz Gómez'] },
+    )
 
     expect(section.columns.map((column) => column.header)).toEqual([
       'Fecha',
+      'Detalle',
+      'Personal supervisado',
       'Inicio',
       'Fin',
       'Pausas',
-      'Observaciones',
+      'Duración',
       'Horas netas',
     ])
     expect(section.rows).toEqual([
       {
         key: 'workday-w1',
         date: '21 oct 2026',
+        detail: 'Jornada\n1 supervisión, 45 min',
+        supervised: '—',
         start: '08:00',
         end: '17:00',
         pauses: '12:00 a 12:30 (30 min) — Almuerzo',
-        notes: '',
+        duration: '9 h',
         hours: '8 h 30 min',
       },
       {
         key: 'supervision-sup1',
-        date: '',
-        start:
-          'Supervisión: Logística Central · Munro, 10:00 a 10:45 (45 min, informativo)',
-        end: '',
+        date: 'Supervisión',
+        detail: 'Logística Central · Munro',
+        supervised: 'Ana Pérez, Luz Gómez',
+        start: '10:00',
+        end: '10:45',
         pauses: '',
-        notes: '',
+        duration: '45 min',
         hours: '',
       },
     ])
-    expect(section.spans['supervision-sup1']).toEqual({
-      from: 'start',
-      to: 'notes',
-    })
+    expect(section.spans).toEqual({})
+    expect(section.shadedRows).toEqual({ 'workday-w1': true })
+    expect(section.cellTones?.['supervision-sup1']?.date).toBe('muted')
+    expect(section.hasSupervisions).toBe(true)
     expect(section.footer).toEqual({
       label: 'Total del período',
       value: '8 h 30 min',
+    })
+  })
+
+  it('el resumen de la jornada suma las duraciones, usa singular y plural y se omite sin supervisiones', () => {
+    expect(
+      workdaySupervisionsSummary([
+        makeWorkdaySupervision({ supervisionId: 'a', durationMinutes: 90 }),
+        makeWorkdaySupervision({ supervisionId: 'b', durationMinutes: 70 }),
+      ]),
+    ).toBe('2 supervisiones, 2 h 40 min')
+    const section = buildWorkdaysSection(
+      [makeWorkday({ supervisions: [] })],
+      'Total',
+    )
+    expect(section.rows[0]?.detail).toBe('Jornada')
+    expect(section.hasSupervisions).toBe(false)
+  })
+
+  it('ordena las supervisiones por hora de inicio y marca «—» sin personal, sin fin o sin inicio', () => {
+    const section = buildWorkdaysSection(
+      [
+        makeWorkday({
+          supervisions: [
+            makeWorkdaySupervision({
+              supervisionId: 'tarde',
+              checkInAt: '2026-10-21T16:00:00Z',
+              checkOutAt: null,
+              durationMinutes: null,
+            }),
+            makeWorkdaySupervision({
+              supervisionId: 'temprano',
+              checkInAt: '2026-10-21T12:00:00Z',
+            }),
+          ],
+        }),
+      ],
+      'Total',
+    )
+    expect(section.rows.map((row) => row.key)).toEqual([
+      'workday-w1',
+      'supervision-temprano',
+      'supervision-tarde',
+    ])
+    expect(section.rows[2]).toMatchObject({
+      supervised: '—',
+      start: '13:00',
+      end: '—',
+      duration: '—',
     })
   })
 
@@ -126,12 +187,16 @@ describe('hoja de jornadas del coordinador (CJ-13, CJ-14, CJ-19)', () => {
       ],
       'Total del período',
     )
-    expect(section.rows.map((row) => row.notes)).toEqual([
-      'Cerrada automáticamente',
-      'Cerrada automáticamente · Corregida',
-      'Corregida',
+    expect(section.rows.map((row) => row.detail)).toEqual([
+      'Jornada · Cerrada automáticamente',
+      'Jornada · Cerrada automáticamente · Corregida',
+      'Jornada · Corregida',
     ])
-    expect(section.rows[2]).toMatchObject({ end: 'En curso', pauses: '—' })
+    expect(section.rows[2]).toMatchObject({
+      end: 'En curso',
+      pauses: '—',
+      duration: '—',
+    })
   })
 
   it('una supervisión sin cerrar o todavía abierta lo dice', () => {
@@ -150,10 +215,15 @@ describe('hoja de jornadas del coordinador (CJ-13, CJ-14, CJ-19)', () => {
       ],
       'Total del período',
     )
-    expect(section.rows[1]?.start).toContain('— Sin cerrar')
-    expect(section.rows[2]?.start).toBe(
-      'Supervisión: Logística Central · Munro, desde 10:00 (12 min, informativo)',
+    expect(section.rows[1]?.detail).toBe(
+      'Logística Central · Munro\nSin cerrar',
     )
+    expect(section.cellTones?.['supervision-a']?.detail).toBe('warning')
+    expect(section.rows[2]).toMatchObject({
+      start: '10:00',
+      end: '—',
+      duration: '12 min',
+    })
   })
 
   it('una pausa abierta y una reapertura se muestran con su motivo', () => {
@@ -235,6 +305,24 @@ describe('persona con dos roles (CJ-34)', () => {
       value: '12 h',
     })
     expect(sheet.totalMinutes).toBe(720)
+  })
+
+  it('con supervisiones, la hoja suma la nota de que no se suman al total; sin ellas, no (D-07)', () => {
+    const base = {
+      person: coordinator,
+      from: '2026-10-01',
+      to: '2026-10-31',
+      entries: [],
+      includeServices: false,
+    }
+    const con = buildAttendanceSheet({ ...base, workdays: [makeWorkday()] })
+    expect(con.notes).toContain(SUPERVISIONS_SHEET_NOTE)
+    expect(JSON.stringify(con.sections)).not.toContain('informativo')
+    const sin = buildAttendanceSheet({
+      ...base,
+      workdays: [makeWorkday({ supervisions: [] })],
+    })
+    expect(sin.notes).not.toContain(SUPERVISIONS_SHEET_NOTE)
   })
 
   it('un período sin jornadas deja la sección vacía con su total en 0 min', () => {

@@ -298,6 +298,52 @@ export async function fetchAssignmentsBoardByRange(
   return rows.map((row) => mapAssignmentBoardRow(row as AssignmentBoardRawRow))
 }
 
+const ASSIGNED_NAMES_CHUNK = 50
+
+/**
+ * P42.1: nombres «Nombre Apellido» de las personas asignadas a cada turno
+ * (asignaciones no quitadas, `v_assignments_board`), en lotes de 50 turnos.
+ * Los ven el dueño y los administradores (RLS). Devuelve `shiftId → nombres`
+ * ordenados por apellido y nombre; los turnos sin personas no aparecen.
+ */
+export async function fetchAssignedNamesByShift(
+  shiftIds: readonly string[],
+): Promise<Record<string, string[]>> {
+  const unique = [...new Set(shiftIds)]
+  const chunks: string[][] = []
+  for (let i = 0; i < unique.length; i += ASSIGNED_NAMES_CHUNK) {
+    chunks.push(unique.slice(i, i + ASSIGNED_NAMES_CHUNK))
+  }
+  const results = await Promise.all(
+    chunks.map(async (ids) => {
+      const { data, error } = await supabase
+        .from('v_assignments_board')
+        .select('shift_id, employee_first_name, employee_last_name')
+        .in('shift_id', ids)
+        .is('removed_at', null)
+        .order('employee_last_name', { ascending: true })
+        .order('employee_first_name', { ascending: true })
+      if (error) {
+        throw fromPostgrestError(error)
+      }
+      return data ?? []
+    }),
+  )
+  const byShift: Record<string, string[]> = {}
+  for (const row of results.flat()) {
+    if (!row.shift_id) {
+      continue
+    }
+    const name = [row.employee_first_name, row.employee_last_name]
+      .filter(Boolean)
+      .join(' ')
+    if (name) {
+      ;(byShift[row.shift_id] ??= []).push(name)
+    }
+  }
+  return byShift
+}
+
 // -------------------------------------------------------------------------
 // 3. assign_employee (usada desde ADM-08, P11.3)
 // -------------------------------------------------------------------------

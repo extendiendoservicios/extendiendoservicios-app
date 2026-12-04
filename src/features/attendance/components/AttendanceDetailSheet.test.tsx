@@ -15,6 +15,12 @@ vi.mock('@/features/settings/queries', () => ({
   }),
 }))
 
+vi.mock('@/features/attendance/queries', () => ({
+  useAssignedNamesByShiftQuery: () => ({
+    data: { s1: ['Ana Pérez', 'Luz Gómez'] },
+  }),
+}))
+
 vi.mock('@/features/auth/useBranding', () => ({
   brandingLogoUrl: (path: string) => `https://example.test/branding/${path}`,
 }))
@@ -136,11 +142,16 @@ describe('AttendanceDetailSheet (AJ-06)', () => {
       screen.getByText('Total general (empleado y coordinador)'),
     ).toBeInTheDocument()
     expect(screen.getByText('11 h 59 min')).toBeInTheDocument()
-    // La jornada marcada y la supervisión con su duración informativa.
-    expect(screen.getByText('Cerrada automáticamente')).toBeInTheDocument()
+    // La jornada marcada y la supervisión en sus columnas, con el personal supervisado.
     expect(
-      screen.getByText(/Supervisión: Logística Central · Munro, 10:00 a 10:45/),
+      screen.getByText(/Jornada · Cerrada automáticamente/),
     ).toBeInTheDocument()
+    expect(screen.getByText('Supervisión')).toBeInTheDocument()
+    expect(screen.getByText('Logística Central · Munro')).toBeInTheDocument()
+    expect(screen.getByText('Ana Pérez, Luz Gómez')).toBeInTheDocument()
+    expect(screen.getByText('45 min')).toBeInTheDocument()
+    expect(screen.getByText(/está incluida en la jornada/)).toBeInTheDocument()
+    expect(screen.queryByText(/informativo/)).not.toBeInTheDocument()
     // El pie de firmas existente.
     expect(screen.getByText('Responsable (administración)')).toBeInTheDocument()
   })

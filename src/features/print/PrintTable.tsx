@@ -26,6 +26,9 @@ export interface PrintRowSpan {
   to: string
 }
 
+/** Tono de una celda: gris (secundario) o de advertencia. */
+export type PrintCellTone = 'muted' | 'warning'
+
 interface PrintTableProps {
   columns: PrintColumn[]
   rows: PrintRowData[]
@@ -35,6 +38,16 @@ interface PrintTableProps {
   footerRows?: { label: string; value: string }[]
   /** Filas con celda unida, por `key` de fila. */
   spans?: Record<string, PrintRowSpan>
+  /**
+   * P42.1: filas con sombreado gris leve (también al imprimir), por `key` de fila.
+   */
+  shadedRows?: Record<string, boolean>
+  /**
+   * P42.1: tono de celdas, por `key` de fila y de columna. Si el valor de la
+   * celda trae un salto de línea, el tono se aplica al renglón de abajo (que
+   * sale en chico); si no, a toda la celda. El renglón de abajo sin tono sale gris.
+   */
+  cellTones?: Record<string, Partial<Record<string, PrintCellTone>>>
   /** Texto cuando no hay filas. */
   emptyText: string
 }
@@ -55,6 +68,8 @@ function PrintTable({
   footer,
   footerRows,
   spans,
+  shadedRows,
+  cellTones,
   emptyText,
 }: PrintTableProps) {
   const footers = footerRows ?? (footer ? [footer] : [])
@@ -85,7 +100,19 @@ function PrintTable({
           </tr>
         ) : (
           rows.map((row) => (
-            <tr key={row.key}>{renderCells(columns, row, spans?.[row.key])}</tr>
+            <tr
+              key={row.key}
+              className={
+                shadedRows?.[row.key] ? 'print-exact bg-neutral-100' : undefined
+              }
+            >
+              {renderCells(
+                columns,
+                row,
+                spans?.[row.key],
+                cellTones?.[row.key],
+              )}
+            </tr>
           ))
         )}
       </tbody>
@@ -116,6 +143,7 @@ function renderCells(
   columns: PrintColumn[],
   row: PrintRowData,
   span: PrintRowSpan | undefined,
+  tones?: Partial<Record<string, PrintCellTone>>,
 ) {
   const fromIndex = span ? columns.findIndex((c) => c.key === span.from) : -1
   const toIndex = span ? columns.findIndex((c) => c.key === span.to) : -1
@@ -132,11 +160,32 @@ function renderCells(
         colSpan={isMerged ? toIndex - fromIndex + 1 : undefined}
         className={`${cellClass} ${isMerged ? longCellClass : columnClass(column)} ${column.align === 'right' ? 'text-right tabular-nums' : ''}`}
       >
-        {row[column.key]}
+        {renderCellContent(row[column.key], tones?.[column.key])}
       </td>,
     )
   })
   return cells
+}
+
+const toneClass: Record<PrintCellTone, string> = {
+  muted: 'text-neutral-600',
+  warning: 'font-semibold text-warning-800',
+}
+
+function renderCellContent(value: string | undefined, tone?: PrintCellTone) {
+  const text = value ?? ''
+  const breakAt = text.indexOf('\n')
+  if (breakAt < 0) {
+    return tone ? <span className={toneClass[tone]}>{text}</span> : text
+  }
+  return (
+    <>
+      {text.slice(0, breakAt)}
+      <span className={`block text-[10px] ${toneClass[tone ?? 'muted']}`}>
+        {text.slice(breakAt + 1)}
+      </span>
+    </>
+  )
 }
 
 /** Datos del documento en dos columnas (persona, período, cliente…). */
