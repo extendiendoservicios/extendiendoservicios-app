@@ -31,8 +31,15 @@ name: E2E App_dev
 #                                     corre los lunes, ver MATRIZ DE PERMISOS)
 #                            al final: dueno, y después ajustes
 #
-# Tiempo estimado de la corrida completa: 40 a 45 minutos (tanda 1 ~11, tanda 2 ~8, perm ~8,
-# dueño ~2, ajustes ~5, más preparación de cada job).
+# Tiempo estimado de la corrida completa: 55 a 70 minutos (tanda 1 ~15 a 20, tanda 2 ~12 a 15,
+# perm ~8, dueño ~2, ajustes ~11, más preparación de cada job; medido en la corrida del 3 dic 2026).
+# Topes (`timeout-minutes`): admin 30, emp-movil 30, admin-edge 20, admin-a11y 15, emp-webkit 25,
+# sup 25, perm 25, ajustes 20, dueno 10, build y barrido 8, guarda 2.
+#
+# IMAGEN DEL RUNNER. Todos los jobs usan `ubuntu-24.04` y no `ubuntu-latest`: desde noviembre 2026
+# `ubuntu-latest` es la 26.04 y Playwright 1.63 no la soporta (WebKit no arrancaba: faltaban
+# libicudata.so.74, libicui18n.so.74, libicuuc.so.74 y libxml2.so.2 aun con `--with-deps`).
+# Volver a `ubuntu-latest` solo cuando Playwright soporte la 26.04.
 #
 #  - `barrido` crea los conjuntos de cuentas que falten y borra los residuos `e2e-`: es el ÚNICO
 #    que barre; las suites corren con `E2E_SKIP_SWEEP=1`.
@@ -105,7 +112,7 @@ jobs:
   guarda:
     name: guarda contra producción
     if: github.event_name == 'workflow_dispatch' || vars.E2E_NOCTURNO_ENABLED == 'true'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 2
     outputs:
       correr_perm: ${{ steps.perm.outputs.correr_perm }}
@@ -153,7 +160,7 @@ jobs:
   build:
     name: build
     needs: guarda
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 8
     steps:
       - name: Descargar el código (develop, o la rama elegida a mano)
@@ -179,7 +186,7 @@ jobs:
   barrido:
     name: barrido y cuentas fijas
     needs: guarda
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 8
     steps:
       - name: Descargar el código (develop, o la rama elegida a mano)
@@ -198,8 +205,8 @@ jobs:
   admin:
     name: admin (chromium y mobile)
     needs: [build, barrido]
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
     env:
       E2E_CONJUNTO: base
       # El barrido lo hizo el job `barrido`: acá nadie borra datos de otra suite.
@@ -254,8 +261,8 @@ jobs:
     needs: [build, barrido, admin, emp-movil, sup]
     # Tanda 2: espera a la tanda 1 (aunque haya fallado) para no cargar App_dev con siete suites.
     if: ${{ !cancelled() && needs.build.result == 'success' && needs.barrido.result == 'success' }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 12
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
     env:
       E2E_CONJUNTO: edge
       E2E_SKIP_SWEEP: '1'
@@ -309,8 +316,8 @@ jobs:
     needs: [build, barrido, admin, emp-movil, sup]
     # Tanda 2: espera a la tanda 1 (aunque haya fallado) para no cargar App_dev con siete suites.
     if: ${{ !cancelled() && needs.build.result == 'success' && needs.barrido.result == 'success' }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
     env:
       E2E_CONJUNTO: a11y
       E2E_SKIP_SWEEP: '1'
@@ -359,8 +366,8 @@ jobs:
   emp-movil:
     name: empleado en celular (chromium)
     needs: [build, barrido]
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
     env:
       E2E_CONJUNTO: emp-movil
       E2E_SKIP_SWEEP: '1'
@@ -411,7 +418,7 @@ jobs:
     needs: [build, barrido, admin, emp-movil, sup]
     # Tanda 2: espera a la tanda 1 (aunque haya fallado) para no cargar App_dev con siete suites.
     if: ${{ !cancelled() && needs.build.result == 'success' && needs.barrido.result == 'success' }}
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     # 25: sin caché, instalar las dependencias de WebKit por apt llegó a tardar más de 12 minutos
     # (segunda corrida manual, 5 oct 2026).
     timeout-minutes: 25
@@ -463,8 +470,8 @@ jobs:
   sup:
     name: supervisor y e2e-auth
     needs: [build, barrido]
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
     env:
       E2E_CONJUNTO: sup
       E2E_SKIP_SWEEP: '1'
@@ -533,7 +540,7 @@ jobs:
     # (cron de miércoles y viernes, o corrida a mano con `matriz_permisos` apagado).
     needs: [guarda, build, barrido, admin-edge, emp-webkit, admin-a11y]
     if: ${{ !cancelled() && needs.build.result == 'success' && needs.barrido.result == 'success' && needs.guarda.outputs.correr_perm == 'true' }}
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 25
     env:
       E2E_CONJUNTO: perm
@@ -570,7 +577,7 @@ jobs:
     # salteado, pero no si el build o el barrido fallaron (no habría `dist/` ni cuentas) ni si la
     # guarda lo salteó.
     if: ${{ !cancelled() && needs.build.result == 'success' && needs.barrido.result == 'success' }}
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     env:
       E2E_CONJUNTO: base
@@ -635,8 +642,8 @@ jobs:
         dueno,
       ]
     if: ${{ !cancelled() && needs.build.result == 'success' && needs.barrido.result == 'success' }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 12
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
     env:
       E2E_CONJUNTO: ajustes
       E2E_SKIP_SWEEP: '1'

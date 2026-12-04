@@ -951,10 +951,12 @@ semana**, por el límite de Log Ingestion del plan gratis de Supabase (ver 14.1)
   en local, incluso `admin` y `admin-edge` a la vez. Por eso ahora corren en **tres tandas**,
   y cada una espera a la anterior aunque haya fallado: tanda 1 (`admin`, `emp-movil`, `sup`),
   tanda 2 (`admin-edge`, `emp-webkit`, `admin-a11y`), tanda 3 (`perm`, sola), al final `dueno` y, después de él, `ajustes`.
-  Tiempo estimado de la corrida completa: **35 a 40 minutos** (tanda 1 ~11, tanda 2 ~8,
-  `perm` ~8, `dueno` ~2, más la preparación de cada job); la meta de 15 minutos de F18 se
+  Tiempo estimado de la corrida completa: **55 a 70 minutos** (tanda 1 ~15 a 20, tanda 2 ~12 a 15,
+  `perm` ~8, `dueno` ~2, `ajustes` ~11, más la preparación de cada job); la meta de 15 minutos de F18 se
   cambió por una corrida estable. Lo confirma la segunda corrida manual. Cada job tiene su
-  `timeout-minutes` (de 8 a 25). El workflow fija `TZ=America/Argentina/Buenos_Aires` (los
+  `timeout-minutes` (3 dic 2026: `admin` y `emp-movil` 30, `emp-webkit`, `sup` y `perm` 25, `admin-edge` y `ajustes` 20,
+  `admin-a11y` 15, `dueno` 10, `build` y `barrido` 8, `guarda` 2). Los jobs corren en `ubuntu-24.04`, no en
+  `ubuntu-latest` (la 26.04 no está soportada por Playwright 1.63: WebKit no arrancaba por falta de `libicu*.so.74`). El workflow fija `TZ=America/Argentina/Buenos_Aires` (los
   runners están en UTC).
 - **Una corrida a la vez:** `concurrency: e2e-app-dev` sin cancelar la que está en
   curso (las cuentas fijas son compartidas; dos corridas se pisarían). Lo que llegue
