@@ -86,13 +86,21 @@ function AutoTextarea({
 /** Un renglón con viñeta, check y texto editable en el mismo lugar (AG-10). */
 function NoteRow({ item, month }: { item: AgendaItem; month: string }) {
   const [text, setText] = useState(item.body ?? '')
+  // Última versión del servidor que ya reflejamos: base para saber si hay edición local.
   const [syncedBody, setSyncedBody] = useState(item.body)
+  const [conflict, setConflict] = useState(false)
   const { saveNote } = useSaveNote(month)
 
-  // Si otra persona cambia la nota, se refleja acá (ajuste durante el render).
+  // Si otra persona cambia la nota (ajuste durante el render): se refleja salvo
+  // que se esté escribiendo en ella (P42.3, D-13). Si el texto local ya coincide
+  // con la versión nueva (por ejemplo, la que acabamos de guardar), solo se sincroniza.
   if (item.body !== syncedBody) {
-    setSyncedBody(item.body)
-    setText(item.body ?? '')
+    const hasLocalEdit = text !== (syncedBody ?? '')
+    if (!hasLocalEdit || text.trim() === (item.body ?? '')) {
+      setSyncedBody(item.body)
+      setText(item.body ?? '')
+      setConflict(false)
+    }
   }
 
   function commitText() {
@@ -105,6 +113,29 @@ function NoteRow({ item, month }: { item: AgendaItem; month: string }) {
       setText(item.body ?? '')
       return
     }
+    // La nota cambió en el servidor mientras se escribía: no se pisa sin avisar.
+    if (item.body !== syncedBody) {
+      setConflict(true)
+      return
+    }
+    saveNote({
+      id: item.id,
+      body: next,
+      borderColor: item.borderColor,
+      fillColor: item.fillColor,
+    })
+  }
+
+  function keepTheirs() {
+    setText(item.body ?? '')
+    setSyncedBody(item.body)
+    setConflict(false)
+  }
+
+  function keepMine() {
+    const next = text.trim()
+    setSyncedBody(item.body)
+    setConflict(false)
     saveNote({
       id: item.id,
       body: next,
@@ -134,6 +165,20 @@ function NoteRow({ item, month }: { item: AgendaItem; month: string }) {
           <AgendaSharedIndicator item={item} />
         </span>
       </div>
+      {conflict && (
+        <div
+          role="alert"
+          className="flex flex-wrap items-center gap-2 rounded-sm bg-warning-bg px-2 py-1 text-[12px] text-warning-800"
+        >
+          <span className="font-semibold">Otra persona cambió esta nota.</span>
+          <Button type="button" variant="ghost" size="sm" onClick={keepTheirs}>
+            Ver su versión
+          </Button>
+          <Button type="button" variant="ghost" size="sm" onClick={keepMine}>
+            Guardar la mía
+          </Button>
+        </div>
+      )}
       <div className="flex items-center justify-end gap-1 rounded-sm bg-surface/90 px-1 text-text">
         <AgendaResolvedIconButton item={item} />
         <AgendaColorPicker

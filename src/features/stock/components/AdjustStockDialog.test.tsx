@@ -62,19 +62,21 @@ describe('AdjustStockDialog (IS-10)', () => {
     expect(mutateAsyncMock).not.toHaveBeenCalled()
   })
 
-  it('con «Otro» la observación es obligatoria', async () => {
+  it('con «Otro» aparece «Escribí el motivo» (obligatorio) y se oculta la observación', async () => {
     renderDialog()
+    expect(screen.getByLabelText('Observación (opcional)')).toBeInTheDocument()
     typeQty('2')
     chooseReason('Otro')
+    expect(
+      screen.queryByLabelText('Observación (opcional)'),
+    ).not.toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Registrar ajuste' }))
     expect(
-      await screen.findByText(
-        'Con el motivo «Otro» tenés que escribir una observación.',
-      ),
+      await screen.findByText('Escribí el motivo del ajuste.'),
     ).toBeInTheDocument()
     expect(mutateAsyncMock).not.toHaveBeenCalled()
 
-    fireEvent.change(screen.getByLabelText('Observación'), {
+    fireEvent.change(screen.getByLabelText('Escribí el motivo'), {
       target: { value: 'Se regaló a una escuela' },
     })
     fireEvent.click(screen.getByRole('button', { name: 'Registrar ajuste' }))

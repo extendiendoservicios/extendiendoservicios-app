@@ -177,6 +177,24 @@ export function adjustmentReasonLabel(
 }
 
 /**
+ * P42.2 (D-11): motivo legible de un ajuste. Con «Otro» es el texto escrito
+ * (guardado en `note`); si no hay texto, «Otro». Sirve también para los
+ * ajustes viejos con «Otro» y observación.
+ */
+export function adjustmentReasonText(
+  reason: StockAdjustmentReason | null,
+  note: string | null,
+): string {
+  if (reason === 'other') {
+    return note?.trim() || 'Otro'
+  }
+  return adjustmentReasonLabel(reason)
+}
+
+/** Máximo de caracteres del motivo escrito con «Otro» (P42.2, D-09). */
+export const OTHER_REASON_MAX = 120
+
+/**
  * Esquema del ajuste. `currentStock` evita pedir de antemano un `−` mayor al
  * stock (el servidor lo corta igual con `INSUFFICIENT_STOCK`).
  */
@@ -189,14 +207,24 @@ export function buildAdjustSchema(currentStock: number) {
         message: 'Elegí el motivo del ajuste.',
       }),
       note: optionalText.max(500, 'Hasta 500 caracteres.'),
+      /** Motivo escrito con «Otro»: viaja como `note` (P42.2, D-09). */
+      otherReason: z.string().trim(),
     })
     .superRefine((values, ctx) => {
-      if (values.reason === 'other' && values.note === '') {
-        ctx.addIssue({
-          code: 'custom',
-          path: ['note'],
-          message: 'Con el motivo «Otro» tenés que escribir una observación.',
-        })
+      if (values.reason === 'other') {
+        if (values.otherReason === '') {
+          ctx.addIssue({
+            code: 'custom',
+            path: ['otherReason'],
+            message: 'Escribí el motivo del ajuste.',
+          })
+        } else if (values.otherReason.length > OTHER_REASON_MAX) {
+          ctx.addIssue({
+            code: 'custom',
+            path: ['otherReason'],
+            message: `Hasta ${OTHER_REASON_MAX} caracteres.`,
+          })
+        }
       }
       const qty = parseWholeNumber(values.qty)
       if (values.sign === '-' && qty !== null && qty > currentStock) {
@@ -210,6 +238,12 @@ export function buildAdjustSchema(currentStock: number) {
 }
 
 export type AdjustFormValues = z.infer<ReturnType<typeof buildAdjustSchema>>
+
+/** Observación que viaja al RPC: con «Otro», el motivo escrito; si no, la observación opcional. */
+export function adjustValuesToNote(values: AdjustFormValues): string | null {
+  const text = values.reason === 'other' ? values.otherReason : values.note
+  return text.trim() || null
+}
 
 /** Delta con signo para `adjust_stock`. */
 export function adjustValuesToDelta(values: AdjustFormValues): number {

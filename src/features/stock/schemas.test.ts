@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest'
 import type { StockItem } from '@/api/stock'
 import {
   buildAdjustSchema,
+  adjustmentReasonText,
   adjustValuesToDelta,
+  adjustValuesToNote,
   categorySchema,
   entrySchema,
   entryValuesToInput,
@@ -157,6 +159,7 @@ describe('buildAdjustSchema (IS-10)', () => {
     qty: '3',
     reason: 'count' as const,
     note: '',
+    otherReason: '',
   }
 
   it('acepta + con motivo y sin nota', () => {
@@ -174,16 +177,49 @@ describe('buildAdjustSchema (IS-10)', () => {
     expect(result.success).toBe(false)
   })
 
-  it('con «Otro» la nota es obligatoria', () => {
+  it('con «Otro» el motivo escrito es obligatorio y de hasta 120 caracteres', () => {
     const schema = buildAdjustSchema(10)
-    const without = schema.safeParse({ ...base, reason: 'other', note: '  ' })
+    const without = schema.safeParse({
+      ...base,
+      reason: 'other',
+      otherReason: '  ',
+    })
     expect(without.success).toBe(false)
     if (!without.success) {
-      expect(without.error.issues[0]?.path).toEqual(['note'])
+      expect(without.error.issues[0]?.path).toEqual(['otherReason'])
+      expect(without.error.issues[0]?.message).toBe(
+        'Escribí el motivo del ajuste.',
+      )
     }
     expect(
-      schema.safeParse({ ...base, reason: 'other', note: 'Se regaló' }).success,
-    ).toBe(true)
+      schema.safeParse({
+        ...base,
+        reason: 'other',
+        otherReason: 'x'.repeat(121),
+      }).success,
+    ).toBe(false)
+    const ok = schema.parse({
+      ...base,
+      reason: 'other',
+      otherReason: ' Se regaló ',
+    })
+    expect(adjustValuesToNote(ok)).toBe('Se regaló')
+  })
+
+  it('con otro motivo viaja la observación opcional, no el motivo escrito', () => {
+    const parsed = buildAdjustSchema(10).parse({
+      ...base,
+      note: 'Pasillo 2',
+      otherReason: 'sobrante',
+    })
+    expect(adjustValuesToNote(parsed)).toBe('Pasillo 2')
+    expect(adjustValuesToNote(buildAdjustSchema(10).parse(base))).toBeNull()
+  })
+
+  it('el motivo legible de «Otro» es el texto escrito, o «Otro» si no hay', () => {
+    expect(adjustmentReasonText('other', 'Se regaló')).toBe('Se regaló')
+    expect(adjustmentReasonText('other', null)).toBe('Otro')
+    expect(adjustmentReasonText('breakage', 'Se cayó')).toBe('Rotura')
   })
 
   it('con otro motivo la nota es opcional', () => {

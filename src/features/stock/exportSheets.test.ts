@@ -75,6 +75,34 @@ describe('Excel de Movimientos (IS-18)', () => {
     expect(typeof cell('Costo unitario')).toBe('number')
   })
 
+  it('un ajuste «Otro» pone el texto como motivo y deja la observación vacía (P42.2)', () => {
+    const rows = [
+      testMovementLine({
+        kind: 'adjustment',
+        reason: 'other',
+        note: 'Se regaló',
+      }),
+      testMovementLine({
+        kind: 'adjustment',
+        reason: 'breakage',
+        note: 'Se cayó',
+      }),
+    ]
+    const [headers, other, breakage] = buildSheetMatrix({
+      sheetName: 'Movimientos',
+      columns: MOVEMENT_EXCEL_COLUMNS,
+      rows,
+    }) as [
+      string[],
+      Array<string | number | null>,
+      Array<string | number | null>,
+    ]
+    const motivo = headers.indexOf('Motivo del ajuste')
+    const obs = headers.indexOf('Observación')
+    expect([other[motivo], other[obs]]).toEqual(['Se regaló', ''])
+    expect([breakage[motivo], breakage[obs]]).toEqual(['Rotura', 'Se cayó'])
+  })
+
   it('un movimiento sin anular deja el estado y el motivo en blanco', () => {
     const [headers, row] = buildSheetMatrix({
       sheetName: 'Movimientos',

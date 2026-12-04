@@ -139,6 +139,19 @@ describe('describeMovement*', () => {
     expect(describeMovementNote(line())).toBeNull()
   })
 
+  it('un ajuste «Otro» muestra el texto escrito como motivo, sin repetirlo (P42.2)', () => {
+    expect(
+      describeMovementNote(
+        line({ kind: 'adjustment', reason: 'other', note: 'Se regaló' }),
+      ),
+    ).toBe('Se regaló')
+    expect(
+      describeMovementNote(
+        line({ kind: 'adjustment', reason: 'other', note: null }),
+      ),
+    ).toBe('Otro')
+  })
+
   it('persona de un retiro cargado por otra persona', () => {
     expect(
       describeMovementPerson(

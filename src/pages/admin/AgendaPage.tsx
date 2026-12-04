@@ -23,7 +23,10 @@ import { AgendaPrintButton } from '@/features/agenda/components/AgendaPrintButto
 import { AgendaSidePanel } from '@/features/agenda/components/AgendaSidePanel'
 import { useAgendaPanelState } from '@/features/agenda/agendaPanelPreference'
 import { buildAgendaGrid, monthStartIso } from '@/features/agenda/agendaMonth'
-import { useAgendaItemsQuery } from '@/features/agenda/queries'
+import {
+  useAgendaItemsQuery,
+  useAgendaRealtime,
+} from '@/features/agenda/queries'
 import { useAgendaSuggestions } from '@/features/agenda/useAgendaSuggestions'
 
 const MONTH_KEY = {
@@ -78,6 +81,8 @@ export default function AgendaPage() {
   const [panelDate, setPanelDate] = useState(today)
 
   const itemsQuery = useAgendaItemsQuery(monthStart)
+  // P42.3: notas y eventos compartidos al instante mientras la Agenda está abierta.
+  useAgendaRealtime()
   const holidaysQuery = useHolidaysQuery(year)
   const suggestions = useAgendaSuggestions()
   const [openDate, setOpenDate] = useState<string | null>(null)

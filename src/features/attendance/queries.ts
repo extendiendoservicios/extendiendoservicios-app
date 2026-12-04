@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import * as attendanceApi from '@/api/attendance'
 import type { AttendanceBoardFilters, AttendanceKind } from '@/api/attendance'
+import * as assignmentsApi from '@/api/assignments'
 import * as noticesApi from '@/api/notices'
 import type { AbsenceReason } from '@/lib/absenceReasons'
 import { planningKeys } from '@/features/planning/queries'
@@ -42,6 +43,8 @@ export const attendanceKeys = {
     [...attendanceKeys.all, 'clientUnstarted', clientId, from, to] as const,
   peopleNames: (profileIds: string[]) =>
     [...attendanceKeys.all, 'peopleNames', profileIds] as const,
+  assignedNames: (shiftIds: string[]) =>
+    [...attendanceKeys.all, 'assignedNames', shiftIds] as const,
 }
 
 /** ADM-10 (ATT-011): asistencia de una fecha. `poll`: solo verdadero si la fecha es hoy. */
@@ -132,6 +135,16 @@ export function usePeopleNamesQuery(profileIds: string[]) {
     queryKey: attendanceKeys.peopleNames(profileIds),
     queryFn: () => attendanceApi.fetchPeopleNamesByIds(profileIds),
     enabled: profileIds.length > 0,
+  })
+}
+
+/** P42.1: personas asignadas a cada turno supervisado, para la hoja de jornadas (shiftId → nombres). */
+export function useAssignedNamesByShiftQuery(shiftIds: string[]) {
+  return useQuery({
+    queryKey: attendanceKeys.assignedNames(shiftIds),
+    queryFn: () => assignmentsApi.fetchAssignedNamesByShift(shiftIds),
+    enabled: shiftIds.length > 0,
+    staleTime: 60_000,
   })
 }
 

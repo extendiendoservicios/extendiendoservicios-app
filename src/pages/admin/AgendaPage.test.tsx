@@ -36,6 +36,7 @@ vi.mock('@/features/agenda/queries', () => {
     isPending: false,
   })
   return {
+    useAgendaRealtime: () => undefined,
     useAgendaItemsQuery: () => ({
       data: [
         makeAgendaItem({ id: 'a', day: '2026-11-20', workType: 'Reunión' }),

@@ -10,6 +10,7 @@ import { todayInBuenosAires } from '@/features/employees/employeeLeaveStatus'
 import { addDaysToIsoDate } from '@/features/settings/dateOnly'
 import { formatCalendarDate, formatMinutes, formatTime } from '@/lib/format'
 import type {
+  PrintCellTone,
   PrintColumn,
   PrintRowData,
   PrintRowSpan,
@@ -30,8 +31,8 @@ import {
  *
  * Las horas de un empleado son las de sus servicios (`v_assignments_board`).
  * Las de un coordinador son las de su jornada (`v_supervisor_workdays_admin`,
- * CJ-13): inicio a fin menos las pausas. El tiempo de cada supervisión es
- * informativo y no suma (CJ-14). Una persona con los dos roles tiene dos
+ * CJ-13): inicio a fin menos las pausas. El tiempo de cada supervisión está
+ * incluido en la jornada y no suma (CJ-14). Una persona con los dos roles tiene dos
  * secciones en la hoja, cada una con su total, y la suma al final (CJ-34).
  */
 
@@ -125,6 +126,12 @@ export interface AttendanceSheetSection {
   rows: PrintRowData[]
   /** Filas con celda unida (las licencias y las supervisiones). */
   spans: Record<string, PrintRowSpan>
+  /** P42.1: filas sombreadas (las jornadas), por `key` de fila. */
+  shadedRows?: Record<string, boolean>
+  /** P42.1: tono de celdas, por `key` de fila y de columna. */
+  cellTones?: Record<string, Partial<Record<string, PrintCellTone>>>
+  /** P42.1: la sección tiene al menos una supervisión (lleva la nota al pie). */
+  hasSupervisions?: boolean
   /** Renglón final del pie (el total de la sección). */
   footer: { label: string; value: string }
   /**
@@ -353,72 +360,125 @@ export function workdayMarks(workday: AdminWorkday): string {
     .join(' · ')
 }
 
-/** Renglón de una supervisión: cliente, sede, inicio a fin y duración informativa (CJ-14). */
-export function workdaySupervisionText(
+/** Mapa `shiftId → nombres «Nombre Apellido»` de las personas asignadas al turno (P42.1, D-04). */
+export type SupervisedNamesByShift = Record<string, string[]>
+
+export const SUPERVISION_LABEL = 'Supervisión'
+export const SUPERVISIONS_SHEET_NOTE =
+  'La duración de las supervisiones está incluida en la jornada: no se suma al total.'
+
+/** Fila de supervisión: «Cliente · Sede», y debajo «Sin cerrar» si quedó abierta. */
+export function workdaySupervisionDetail(
   supervision: AdminWorkday['supervisions'][number],
 ): string {
   const where = [supervision.clientName, supervision.siteName]
     .filter(Boolean)
     .join(' · ')
-  const range = supervision.checkInAt
-    ? supervision.checkOutAt
-      ? `${formatTime(supervision.checkInAt)} a ${formatTime(supervision.checkOutAt)}`
-      : `desde ${formatTime(supervision.checkInAt)}`
-    : 'sin horario'
-  const duration =
-    supervision.durationMinutes != null
-      ? `${formatMinutes(supervision.durationMinutes)}, informativo`
-      : 'informativo'
-  const unclosed = supervision.unclosed ? ' — Sin cerrar' : ''
-  return `Supervisión: ${where}, ${range} (${duration})${unclosed}`
+  return supervision.unclosed ? `${where}\nSin cerrar` : where
+}
+
+/** «2 supervisiones, 1 h 40 min» (suma de las duraciones); vacío si no hay supervisiones. */
+export function workdaySupervisionsSummary(
+  supervisions: AdminWorkday['supervisions'],
+): string {
+  if (supervisions.length === 0) {
+    return ''
+  }
+  const minutes = supervisions.reduce(
+    (total, item) => total + (item.durationMinutes ?? 0),
+    0,
+  )
+  const count =
+    supervisions.length === 1
+      ? '1 supervisión'
+      : `${supervisions.length} supervisiones`
+  return `${count}, ${formatMinutes(minutes)}`
+}
+
+/** Duración bruta de la jornada (de inicio a fin); en curso, «—». */
+function workdayGrossText(workday: AdminWorkday): string {
+  if (!workday.endedAt) {
+    return '—'
+  }
+  const minutes = Math.round(
+    (new Date(workday.endedAt).getTime() -
+      new Date(workday.startedAt).getTime()) /
+      60_000,
+  )
+  return formatMinutes(Math.max(0, minutes))
 }
 
 const WORKDAY_COLUMNS: PrintColumn[] = [
   { key: 'date', header: 'Fecha' },
+  { key: 'detail', header: 'Detalle', wrap: true },
+  { key: 'supervised', header: 'Personal supervisado', wrap: true },
   { key: 'start', header: 'Inicio' },
   { key: 'end', header: 'Fin' },
   { key: 'pauses', header: 'Pausas', wrap: true },
-  { key: 'notes', header: 'Observaciones', wrap: true },
+  { key: 'duration', header: 'Duración', align: 'right' },
   { key: 'hours', header: 'Horas netas', align: 'right' },
 ]
 
 /**
- * Sección de jornadas: una fila por día y, debajo, sus supervisiones. P36
- * (D-08): con `period`, suma una fila en blanco («Sin registrar») por cada
- * día desde hoy (o `from`, si es posterior) hasta `to` sin jornada registrada.
- * El total sigue siendo lo registrado.
+ * Sección de jornadas: una fila sombreada por día y, debajo, sus supervisiones
+ * por hora de inicio (P42.1). P36 (D-08): con `period`, suma una fila en
+ * blanco («Sin registrar») por cada día desde hoy (o `from`, si es posterior)
+ * hasta `to` sin jornada registrada. El total sigue siendo lo registrado.
+ * `supervisedNames` (shiftId → nombres) completa «Personal supervisado».
  */
 export function buildWorkdaysSection(
   workdays: AdminWorkday[],
   footerLabel: string,
   heading?: string,
   period?: { from: string; to: string; now?: Date },
+  supervisedNames?: SupervisedNamesByShift,
 ): AttendanceSheetSection {
-  const spans: Record<string, PrintRowSpan> = {}
+  const shadedRows: Record<string, boolean> = {}
+  const cellTones: AttendanceSheetSection['cellTones'] = {}
   const groups: { date: string; sort: string; rows: PrintRowData[] }[] = []
   for (const workday of workdays) {
+    const workdayKey = `workday-${workday.id}`
+    const marks = workdayMarks(workday)
+    const summary = workdaySupervisionsSummary(workday.supervisions)
+    const detail = [marks ? `Jornada · ${marks}` : 'Jornada', summary]
+      .filter(Boolean)
+      .join('\n')
+    shadedRows[workdayKey] = true
     const rows: PrintRowData[] = [
       {
-        key: `workday-${workday.id}`,
+        key: workdayKey,
         date: formatCalendarDate(workday.workDate),
+        detail,
+        supervised: '—',
         start: formatTime(workday.startedAt),
         end: workday.endedAt ? formatTime(workday.endedAt) : 'En curso',
         pauses: workdayPausesText(workday),
-        notes: workdayMarks(workday),
+        duration: workdayGrossText(workday),
         hours: formatMinutes(workday.workedMinutes),
       },
     ]
-    for (const supervision of workday.supervisions) {
+    const ordered = [...workday.supervisions].sort((a, b) =>
+      (a.checkInAt ?? '9').localeCompare(b.checkInAt ?? '9'),
+    )
+    for (const supervision of ordered) {
       const key = `supervision-${supervision.supervisionId}`
-      // Cliente, sede, horario y duración van en una celda unida (Inicio → Observaciones).
-      spans[key] = { from: 'start', to: 'notes' }
+      const names = supervisedNames?.[supervision.shiftId] ?? []
+      cellTones[key] = {
+        date: 'muted',
+        ...(supervision.unclosed ? { detail: 'warning' as const } : {}),
+      }
       rows.push({
         key,
-        date: '',
-        start: workdaySupervisionText(supervision),
-        end: '',
+        date: SUPERVISION_LABEL,
+        detail: workdaySupervisionDetail(supervision),
+        supervised: names.length > 0 ? names.join(', ') : '—',
+        start: supervision.checkInAt ? formatTime(supervision.checkInAt) : '—',
+        end: supervision.checkOutAt ? formatTime(supervision.checkOutAt) : '—',
         pauses: '',
-        notes: '',
+        duration:
+          supervision.durationMinutes != null
+            ? formatMinutes(supervision.durationMinutes)
+            : '—',
         hours: '',
       })
     }
@@ -445,10 +505,12 @@ export function buildWorkdaysSection(
           {
             key: `workday-blank-${date}`,
             date: formatCalendarDate(date),
+            detail: BLANK_WORKDAY_TEXT,
+            supervised: '',
             start: '',
             end: '',
             pauses: '',
-            notes: BLANK_WORKDAY_TEXT,
+            duration: '',
             hours: '',
           },
         ],
@@ -464,7 +526,10 @@ export function buildWorkdaysSection(
     heading,
     columns: WORKDAY_COLUMNS,
     rows: groups.flatMap((group) => group.rows),
-    spans,
+    spans: {},
+    shadedRows,
+    cellTones,
+    hasSupervisions: workdays.some((item) => item.supervisions.length > 0),
     footer: { label: footerLabel, value: formatMinutes(totalMinutes) },
     emptyText: 'No hay jornadas registradas en este período.',
     totalMinutes,
@@ -494,6 +559,8 @@ export function buildAttendanceSheet(input: {
   workdays?: AdminWorkday[]
   /** Si lleva la sección de turnos como empleado. Por omisión, sí. */
   includeServices?: boolean
+  /** P42.1: personas asignadas a cada turno supervisado (shiftId → nombres). */
+  supervisedNames?: SupervisedNamesByShift
   /** Inyectable para tests; por defecto el momento de armar la hoja. */
   now?: Date
 }): AttendanceSheetModel {
@@ -518,6 +585,7 @@ export function buildAttendanceSheet(input: {
         both ? 'Total como coordinador' : 'Total del período',
         both ? WORKDAYS_SECTION_HEADING : undefined,
         { from: input.from, to: input.to, now },
+        input.supervisedNames,
       ),
     )
   }
@@ -598,6 +666,9 @@ export function buildAttendanceSheet(input: {
       ...(hasAutoClosed ? [AUTO_CLOSED_NOTE] : []),
       ...(pendingCount > 0 ? [PENDING_SHEET_NOTE] : []),
       ...(blankDaysCount > 0 ? [BLANK_WORKDAYS_SHEET_NOTE] : []),
+      ...(sections.some((section) => section.hasSupervisions)
+        ? [SUPERVISIONS_SHEET_NOTE]
+        : []),
     ],
     documentTitle: `${title} - ${input.person.name} - ${input.from} al ${input.to}`,
   }

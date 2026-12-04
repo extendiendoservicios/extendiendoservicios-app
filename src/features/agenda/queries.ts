@@ -1,9 +1,11 @@
+import { useEffect } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import * as agendaApi from '@/api/agenda'
 import type {
   SaveAgendaItemInput,
   SaveAgendaStaffLineInput,
 } from '@/api/agenda'
+import { supabase } from '@/lib/supabase'
 import { useAuth } from '@/features/auth/AuthProvider'
 
 /**
@@ -19,6 +21,8 @@ import { useAuth } from '@/features/auth/AuthProvider'
  */
 
 const LIST_STALE_TIME_MS = 60_000
+/** P42.3: agrupa los eventos de Realtime para no releer el mes por cada uno. */
+const REALTIME_DEBOUNCE_MS = 300
 
 export const agendaKeys = {
   all: ['agenda'] as const,
@@ -41,6 +45,49 @@ export function useAgendaItemsQuery(month: string) {
     staleTime: LIST_STALE_TIME_MS,
     refetchInterval: LIST_STALE_TIME_MS,
   })
+}
+
+/**
+ * P42.3 (D-14): mientras la Agenda está abierta, escucha los cambios de
+ * `agenda_items` y `agenda_item_shares` (Supabase Realtime, migración 0097) y
+ * relee los meses cargados. Las reglas de acceso (RLS) deciden qué eventos
+ * llegan; supabase-js usa la sesión activa y renueva el token solo. La lectura
+ * cada 60 s de `useAgendaItemsQuery` queda como respaldo si se corta la conexión.
+ */
+export function useAgendaRealtime() {
+  const queryClient = useQueryClient()
+  const { userId } = useAuth()
+  useEffect(() => {
+    if (!userId) {
+      return
+    }
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const refresh = () => {
+      clearTimeout(timer)
+      timer = setTimeout(() => {
+        void queryClient.invalidateQueries({
+          queryKey: [...agendaKeys.all, 'items'],
+        })
+      }, REALTIME_DEBOUNCE_MS)
+    }
+    const channel = supabase
+      .channel(`agenda-${userId}`)
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'agenda_items' },
+        refresh,
+      )
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'agenda_item_shares' },
+        refresh,
+      )
+      .subscribe()
+    return () => {
+      clearTimeout(timer)
+      void supabase.removeChannel(channel)
+    }
+  }, [queryClient, userId])
 }
 
 /** Dueños y administradores activos para «Compartir con…» (AP-10). */
