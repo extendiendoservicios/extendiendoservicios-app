@@ -107,9 +107,22 @@ for (const cuenta of ['owner', 'admin'] as const) {
 
           await test.step('cambia el plazo de los videos y el de las fotos por separado', async () => {
             const nuevoVideo = original.video === 45 ? 46 : 45
-            await fotos.fill(String(original.foto))
-            await videos.fill(String(nuevoVideo))
-            await guardar.click()
+            // Se recarga y se espera a que el formulario muestre lo guardado en el paso anterior
+            // (365): el formulario recibe los valores guardados un instante después de dibujarse y,
+            // si se escribe antes, esos valores pisan lo escrito (el guardado llevaría 365 en vez
+            // del plazo original).
+            const parcial = await abrirSeccion(page)
+            const fotosGuardadas = parcial.getByLabel(
+              'Las fotos vencen a los (días)',
+            )
+            await expect(fotosGuardadas).toHaveValue('365')
+            await fotosGuardadas.fill(String(original.foto))
+            await parcial
+              .getByLabel('Los videos vencen a los (días)')
+              .fill(String(nuevoVideo))
+            await parcial
+              .getByRole('button', { name: 'Guardar plazos' })
+              .click()
             await expect(
               page.getByText('Guardamos los plazos de fotos y videos.').last(),
             ).toBeVisible()
