@@ -176,7 +176,9 @@ test(
 
       await test.step('EMP-10 la cuenta como cargada y EMP-11 la muestra', async () => {
         await page.goto(`/app/en-curso/${asignacion}/finalizar`)
-        await expect(page.getByText('Cargada')).toBeVisible()
+        // `exact`: sin ubicación (WebKit) la pantalla también avisa «…todavía no tiene ubicación
+        // cargada», que contiene la palabra y rompía el modo estricto.
+        await expect(page.getByText('Cargada', { exact: true })).toBeVisible()
         await page.getByRole('button', { name: 'Registrar fin' }).click()
         await continuarTrasFichar(page)
         await expect(page).toHaveURL(new RegExp(`/app/resumen/${asignacion}$`))
