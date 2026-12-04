@@ -13,6 +13,7 @@ import {
   type AttendanceSheetPerson,
 } from '@/features/attendance/detailSheet'
 import type { AdminWorkday } from '@/api/workdaysAdmin'
+import { useAssignedNamesByShiftQuery } from '@/features/attendance/queries'
 
 interface AttendanceDetailSheetProps {
   person: AttendanceSheetPerson
@@ -37,8 +38,8 @@ interface AttendanceDetailSheetProps {
  * Hoja membretada de asistencia (AJ-06, CJ-19, CJ-34): logo y nombre de la
  * empresa, datos de la persona y del período, y una tabla por rol: los turnos
  * como empleado (con las licencias intercaladas, sin horas) y las jornadas
- * como coordinador (inicio, fin, pausas, horas netas y, debajo de cada día,
- * sus supervisiones con duración informativa). Cada sección lleva su total;
+ * como coordinador (fila sombreada por día con inicio, fin, pausas, duración y
+ * horas netas y, debajo, sus supervisiones con personal supervisado y duración). Cada sección lleva su total;
  * con las dos, va la suma al final, y después los dos espacios de firma con
  * aclaración (responsable de administración y la persona). Se imprime o se
  * guarda como PDF desde el diálogo del navegador y se archiva en el legajo.
@@ -54,6 +55,18 @@ function AttendanceDetailSheet({
   onClose,
   issuedAt,
 }: AttendanceDetailSheetProps) {
+  // P42.1: personas asignadas a los turnos supervisados (no bloquea la hoja si falla o tarda).
+  const supervisedShiftIds = useMemo(
+    () => [
+      ...new Set(
+        (workdays ?? []).flatMap((workday) =>
+          workday.supervisions.map((supervision) => supervision.shiftId),
+        ),
+      ),
+    ],
+    [workdays],
+  )
+  const supervisedNames = useAssignedNamesByShiftQuery(supervisedShiftIds).data
   // La fecha de emisión se fija al abrir la hoja; también es el «ahora» de los turnos pendientes (P36).
   const emittedAt = useMemo(() => issuedAt ?? new Date(), [issuedAt])
   const sheet = useMemo(
@@ -66,9 +79,20 @@ function AttendanceDetailSheet({
         leaves,
         workdays,
         includeServices,
+        supervisedNames,
         now: emittedAt,
       }),
-    [person, from, to, entries, leaves, workdays, includeServices, emittedAt],
+    [
+      person,
+      from,
+      to,
+      entries,
+      leaves,
+      workdays,
+      includeServices,
+      supervisedNames,
+      emittedAt,
+    ],
   )
 
   return (
@@ -90,6 +114,8 @@ function AttendanceDetailSheet({
             columns={section.columns}
             rows={section.rows}
             spans={section.spans}
+            shadedRows={section.shadedRows}
+            cellTones={section.cellTones}
             footer={section.footer}
             footerRows={section.footerRows}
             emptyText={section.emptyText}

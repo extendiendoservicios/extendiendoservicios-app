@@ -229,11 +229,11 @@ describe('P36: filas en blanco de las jornadas del coordinador (D-08)', () => {
       }),
     ])
     expect(
-      section(sheet).rows.map((row) => [row.key, row.date, row.notes]),
+      section(sheet).rows.map((row) => [row.key, row.date, row.detail]),
     ).toEqual([
       ['workday-blank-2026-09-30', '30 sep 2026', 'Sin registrar'],
-      ['workday-w1', '1 oct 2026', ''],
-      ['supervision-sup1', '', ''],
+      ['workday-w1', '1 oct 2026', 'Jornada\n1 supervisión, 45 min'],
+      ['supervision-sup1', 'Supervisión', 'Logística Central · Munro'],
       ['workday-blank-2026-10-02', '2 oct 2026', 'Sin registrar'],
     ])
     const blank = section(sheet).rows[0]

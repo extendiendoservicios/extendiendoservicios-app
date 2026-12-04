@@ -63,3 +63,34 @@ describe('PrintTable: columnas cortas y largas', () => {
     expect(merged.closest('tr')?.querySelectorAll('td')).toHaveLength(3)
   })
 })
+
+describe('PrintTable: filas sombreadas y tonos (P42.1)', () => {
+  it('sombrea la fila marcada con color exacto al imprimir y parte el segundo renglón en chico', () => {
+    render(
+      <PrintTable
+        columns={columns}
+        rows={[
+          {
+            key: 'a',
+            date: 'Supervisión',
+            client: 'Cliente\nSin cerrar',
+            site: 'Sede',
+            hours: '1 h',
+          },
+          { key: 'b', date: 'Otro', client: 'C', site: 'S', hours: '2 h' },
+        ]}
+        shadedRows={{ a: true }}
+        cellTones={{ a: { date: 'muted', client: 'warning' } }}
+        emptyText="Vacío"
+      />,
+    )
+    const shaded = screen.getByText('Supervisión').closest('tr')
+    expect(shaded).toHaveClass('bg-neutral-100', 'print-exact')
+    expect(screen.getByText('Otro').closest('tr')).not.toHaveClass(
+      'print-exact',
+    )
+    expect(screen.getByText('Supervisión')).toHaveClass('text-neutral-600')
+    const second = screen.getByText('Sin cerrar')
+    expect(second).toHaveClass('text-[10px]', 'text-warning-800')
+  })
+})

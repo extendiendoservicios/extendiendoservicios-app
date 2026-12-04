@@ -6,7 +6,7 @@ import {
   describeMovementShift,
   formatDateTime,
 } from './labels'
-import { adjustmentReasonLabel } from './schemas'
+import { adjustmentReasonText } from './schemas'
 
 /**
  * Columnas de los Excel de Insumos. Una fila por línea de movimiento (igual
@@ -63,9 +63,19 @@ export const MOVEMENT_EXCEL_COLUMNS: ExcelColumn<StockMovementLine>[] = [
     header: 'Motivo del ajuste',
     width: 18,
     value: (line) =>
-      line.kind === 'adjustment' ? adjustmentReasonLabel(line.reason) : '',
+      line.kind === 'adjustment'
+        ? adjustmentReasonText(line.reason, line.note)
+        : '',
   },
-  { header: 'Observación', width: 32, value: (line) => line.note ?? '' },
+  {
+    header: 'Observación',
+    width: 32,
+    // P42.2: con «Otro» el texto ya figura como motivo; no se duplica.
+    value: (line) =>
+      line.kind === 'adjustment' && line.reason === 'other'
+        ? ''
+        : (line.note ?? ''),
+  },
   { header: 'Código', width: 12, value: (line) => line.supplyCode },
   { header: 'Artículo', width: 28, value: (line) => line.supplyName },
   {
