@@ -9,6 +9,7 @@ import { MISSING_ENV_MESSAGE, readE2eEnv } from '../../fixtures/env.ts'
 import { abrirCalendario, bloqueDe, fechaDeMes } from '../../fixtures/p30.ts'
 import { Scenario } from '../../fixtures/scenario.ts'
 import { readId, storageStatePath } from '../../fixtures/sessions.ts'
+import { hayCanalSql, MOTIVO_SIN_CANAL_SQL } from '../../fixtures/sql.ts'
 import { cubre } from '../../fixtures/trace.ts'
 import {
   of05bDotacionYDia,
@@ -73,6 +74,7 @@ test.describe('OF-22 · cierre automático en las hojas imprimibles', () => {
     'detalle de asistencia de la persona: «*» en el fin del cierre automático y nota al pie',
     cubre('RB-A06', 'RB-A08', 'CB-05', 'OF-22', 'OF-11'),
     async ({ page }) => {
+      test.skip(!hayCanalSql(), MOTIVO_SIN_CANAL_SQL)
       test.setTimeout(240_000)
       await of22DetalleDeAsistencia(page)
     },
@@ -82,6 +84,7 @@ test.describe('OF-22 · cierre automático en las hojas imprimibles', () => {
     'resumen de servicios del cliente: «*» solo en la fila del cierre automático y una nota al pie',
     cubre('RB-A06', 'RB-A08', 'CB-05', 'OF-22', 'OF-11'),
     async ({ page }) => {
+      test.skip(!hayCanalSql(), MOTIVO_SIN_CANAL_SQL)
       test.setTimeout(240_000)
       await of22ResumenDelCliente(page)
     },

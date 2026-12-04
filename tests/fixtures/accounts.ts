@@ -121,7 +121,8 @@ const TODAS: readonly FixedAccountKey[] = [
 const TODAS_Y_EMPLEADO5: readonly FixedAccountKey[] = [...TODAS, 'empleado5']
 
 // P25.5c (IS-35): administrador con todas las capacidades que además trabaja turnos como empleado.
-// Solo lo usan los conjuntos `base` (e2e de Insumos) y `perm` (retiro en nombre de otro por API).
+// Lo usan los conjuntos `base` y `edge` (e2e de Insumos y del modo panel de P29, que corren también en
+// Edge) y `perm` (retiro en nombre de otro por API).
 const TODAS_Y_OPERATIVO: readonly FixedAccountKey[] = [
   ...TODAS_Y_EMPLEADO5,
   'adminOperativo',
@@ -129,7 +130,7 @@ const TODAS_Y_OPERATIVO: readonly FixedAccountKey[] = [
 
 const DEF_CONJUNTOS: Record<Conjunto, DefConjunto> = {
   base: { tag: '', keys: TODAS_Y_OPERATIVO },
-  edge: { tag: 'eg', keys: TODAS_Y_EMPLEADO5 },
+  edge: { tag: 'eg', keys: TODAS_Y_OPERATIVO },
   'emp-movil': {
     tag: 'em',
     keys: [

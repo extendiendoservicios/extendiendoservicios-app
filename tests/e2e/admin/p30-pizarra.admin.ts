@@ -171,13 +171,13 @@ test.describe('cronograma semanal de la ficha (OH-07)', () => {
   )
 
   test(
-    '«Cambiar color» y «Mover a» del menú del bloque guardan (DEF-P30-09) y no tocan turnos',
+    '«Cambiar color del cliente» (P31 D-05) y «Mover a» del menú del bloque guardan (DEF-P30-09) y no tocan turnos',
     cubre('RB-A05', 'OH-07', 'DEF-P30-09'),
     async ({ page }) => {
       test.setTimeout(240_000)
       const sc = new Scenario()
       try {
-        const { sede } = await armarFijos(sc)
+        const { cliente, sede } = await armarFijos(sc)
         const antes = await contarAsignaciones(sc)
         await abrirFicha(page)
         const lunes = () =>
@@ -186,23 +186,38 @@ test.describe('cronograma semanal de la ficha (OH-07)', () => {
             .getByTestId('bloque')
             .filter({ hasText: sede.name.toUpperCase() })
 
-        await test.step('«Cambiar color» → Violeta (índice 1)', async () => {
+        await test.step('«Cambiar color del cliente» → Violeta: pide confirmar y cambia el color del CLIENTE, no el del bloque (P31 D-05)', async () => {
           await lunes()
             .getByRole('button', { name: /^Opciones del bloque / })
             .click()
-          await page.getByRole('menuitem', { name: 'Cambiar color' }).click()
-          await page.getByRole('menuitem', { name: 'Violeta' }).click()
-          await expect(page.getByTestId('cronograma-estado')).toContainText(
-            /^Editado/,
+          await page
+            .getByRole('menuitem', { name: 'Cambiar color del cliente' })
+            .click()
+          await page
+            .getByRole('menuitem', { name: 'Violeta', exact: true })
+            .click()
+          const confirmar = page.getByRole('dialog', {
+            name: 'Cambiar color del cliente',
+          })
+          await expect(confirmar).toContainText(
+            `Cambia el color de ${cliente.name} en todos los calendarios.`,
           )
-          const guardada = await pizarraGuardada(sc)
-          expect(
-            guardada!.find(
-              (b) =>
-                b.weekday === 1 && b.label.startsWith(sede.name.toUpperCase()),
-            )?.color_index,
-            'el color elegido se guardó',
-          ).toBe(1)
+          await confirmar.getByRole('button', { name: 'Cambiar color' }).click()
+          await expect(
+            page.getByText(`Cambiamos el color de ${cliente.name}.`),
+          ).toBeVisible()
+          await expect
+            .poll(async () => {
+              const { data } = await sc.db
+                .from('clients')
+                .select('calendar_color')
+                .eq('id', cliente.id)
+                .single()
+              return data?.calendar_color
+            })
+            .toBe(1)
+          // La pizarra no guarda color por tarjeta: sigue sin guardarse nada.
+          expect(await pizarraGuardada(sc), 'sin pizarra guardada').toBeNull()
         })
 
         await test.step('«Mover a» → Viernes: el bloque cambia de columna y se guarda', async () => {
@@ -222,7 +237,9 @@ test.describe('cronograma semanal de la ficha (OH-07)', () => {
             .poll(async () => {
               const guardada = await pizarraGuardada(sc)
               return guardada?.some(
-                (b) => b.weekday === 5 && b.color_index === 1,
+                (b) =>
+                  b.weekday === 5 &&
+                  b.label.startsWith(sede.name.toUpperCase()),
               )
             })
             .toBe(true)

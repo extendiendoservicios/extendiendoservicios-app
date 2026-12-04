@@ -475,7 +475,8 @@ test.describe('Insumos del empleado en el celular', () => {
           FRANJAS_MOVIL.diaCompleto,
         )
         await sc.assign(turno, 'empleado1')
-        const libre = ins.texto('guantes talle XL')
+        // Único por corrida: un aviso de una corrida cortada con el mismo texto duplicaría la fila.
+        const libre = ins.texto(`guantes talle XL ${Date.now().toString(36)}`)
 
         await page.goto('/app/insumos/faltante')
 

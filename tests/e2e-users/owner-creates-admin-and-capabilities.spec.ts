@@ -97,7 +97,7 @@ test.describe('USERS-018: el dueño crea un administrador y ajusta sus capacidad
           }),
         ).toBeVisible()
         const switches = page.getByRole('switch')
-        await expect(switches).toHaveCount(7)
+        await expect(switches).toHaveCount(8)
         for (const toggle of await switches.all()) {
           await expect(toggle).toBeChecked()
         }
