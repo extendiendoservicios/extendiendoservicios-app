@@ -163,13 +163,19 @@ test.describe('con la geoposición concedida', () => {
           await page
             .getByRole('button', { name: 'Guardar calificación' })
             .click()
+          // Se espera a que el guardado termine (la app vuelve a la supervisión): si se navega antes,
+          // el pedido queda cortado y «Calificaste a 2 de 2» nunca aparece.
+          await expect(page).toHaveURL(
+            new RegExp(`/sup/supervisiones/${supervision}$`),
+          )
           await page.goto(`/sup/supervisiones/${supervision}/cerrar`)
           await expect(page.getByText('Calificaste a 2 de 2')).toBeVisible()
           await page
             .getByPlaceholder('Nota general (opcional)…')
             .fill('e2e-flujo: nota general')
           await page.getByRole('button', { name: 'Cerrar supervisión' }).click()
-          await expect(page).toHaveURL(/\/sup$/)
+          // El cierre/finalización pasa por una RPC que, con App_dev cargada, pasó los 10 s por omisión en CI.
+          await expect(page).toHaveURL(/\/sup$/, { timeout: 30_000 })
           const { data } = await sc.db
             .from('supervisions')
             .select('status, general_notes')

@@ -665,7 +665,10 @@ describe('lote P30.1 (0087): permisos de lo nuevo con datos reales', () => {
         ['identificador repetido', [bloque(), bloque()]],
         ['sin identificador', [bloque({ id: '' })]],
         ['texto de más de 80 caracteres', [bloque({ label: 'x'.repeat(81) })]],
-        ['color 12', [bloque({ color_index: 12 })]],
+        [
+          'color 32 (la paleta llega a 31 desde 0094, P39)',
+          [bloque({ color_index: 32 })],
+        ],
         ['servicio que no es un uuid', [bloque({ service_id: 'no-es-uuid' })]],
         ['un bloque que no es un objeto', [1]],
       ]

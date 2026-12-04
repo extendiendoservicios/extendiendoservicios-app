@@ -371,7 +371,10 @@ test.describe('con la geoposición concedida', () => {
           await barra(page)
             .getByRole('button', { name: 'Finalizar jornada' })
             .click()
-          await expect(barra(page)).toContainText('Finalizada')
+          // El cierre/finalización pasa por una RPC que, con App_dev cargada, pasó los 10 s por omisión en CI.
+          await expect(barra(page)).toContainText('Finalizada', {
+            timeout: 30_000,
+          })
           await expect(barra(page)).toContainText(
             /Finalizada a las \d{2}:\d{2}/,
           )
