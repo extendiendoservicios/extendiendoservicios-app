@@ -10,7 +10,7 @@ import { MapView } from '@/components/map'
 import { useCompanyGeofenceQuery } from '@/features/geo/queries'
 import { describeSiteRadius, effectiveSiteRadiusM } from '@/features/geo/radius'
 import { OwnerDeleteDialog } from '@/features/ownerDelete/components/OwnerDeleteDialog'
-import { canOwnerDelete } from '@/features/ownerDelete/matching'
+import { canDeleteRecords } from '@/features/ownerDelete/matching'
 import { useAuth } from '@/features/auth/AuthProvider'
 import { useSiteDetailQuery } from '@/features/sites/queries'
 import { ChangeSiteStatusDialog } from '@/features/sites/components/ChangeSiteStatusDialog'
@@ -98,7 +98,7 @@ export default function SiteDetailPage() {
           <Button asChild size="sm" icon={Pencil}>
             <Link to={`/admin/sedes/${site.id}/editar`}>Editar</Link>
           </Button>
-          {canOwnerDelete(auth) && (
+          {canDeleteRecords(auth) && (
             <Button
               variant="ghost"
               size="sm"
@@ -198,7 +198,7 @@ export default function SiteDetailPage() {
         open={isChangeStatusOpen}
         onOpenChange={setChangeStatusOpen}
       />
-      {canOwnerDelete(auth) && isDeleteOpen && (
+      {canDeleteRecords(auth) && isDeleteOpen && (
         <OwnerDeleteDialog
           kind="site"
           id={site.id}

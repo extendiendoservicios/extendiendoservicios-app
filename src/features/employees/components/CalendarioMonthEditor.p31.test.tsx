@@ -301,8 +301,17 @@ describe('D-06: «Eliminar turno» en la tarjeta del mes y en el fijo sin asigna
     expect(dialog).toHaveAttribute('data-id', 's1')
   })
 
-  it('un administrador no ve «Eliminar turno» en el menú (OD-22)', async () => {
+  it('un administrador ve «Eliminar turno» en el menú (P43 D-05)', async () => {
     auth.roles = ['admin']
+    renderEditor()
+    await openBlockMenu()
+    expect(
+      await screen.findByRole('menuitem', { name: 'Eliminar turno' }),
+    ).toBeInTheDocument()
+  })
+
+  it('un coordinador no ve «Eliminar turno» en el menú', async () => {
+    auth.roles = ['supervisor']
     renderEditor()
     await openBlockMenu()
     await screen.findByRole('menuitem', { name: 'Quitar de este turno' })
@@ -319,8 +328,14 @@ describe('D-06: «Eliminar turno» en la tarjeta del mes y en el fijo sin asigna
     expect(screen.getByTestId('owner-delete')).toHaveAttribute('data-id', 'sg1')
   })
 
-  it('la tarjeta punteada no ofrece eliminar a un administrador', () => {
+  it('la tarjeta punteada ofrece eliminar a un administrador y no a un coordinador', () => {
     auth.roles = ['admin']
+    const { unmount } = renderEditor({ gaps: [gap()] })
+    expect(
+      screen.getByRole('button', { name: /^Eliminar el turno de/ }),
+    ).toBeInTheDocument()
+    unmount()
+    auth.roles = ['supervisor']
     renderEditor({ gaps: [gap()] })
     expect(
       screen.queryByRole('button', { name: /^Eliminar el turno de/ }),

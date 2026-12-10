@@ -148,9 +148,9 @@ describe('ChangeServiceStatusDialog: la dirección (D-03)', () => {
   })
 })
 
-describe('ChangeServiceStatusDialog: un administrador (D-03)', () => {
+describe('ChangeServiceStatusDialog: quien no puede eliminar (D-03, P43)', () => {
   beforeEach(() => {
-    auth.roles = ['admin']
+    auth.roles = ['supervisor']
   })
 
   it('en lugar de la casilla ve cuántos turnos futuros quedan', () => {
@@ -176,5 +176,15 @@ describe('ChangeServiceStatusDialog: un administrador (D-03)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Cambiar estado' }))
     await waitFor(() => expect(setStatus).toHaveBeenCalled())
     expect(ownerDelete).not.toHaveBeenCalled()
+  })
+})
+
+describe('ChangeServiceStatusDialog: un administrador (P43 D-05)', () => {
+  it('ve la misma casilla de limpieza que la dirección y no el aviso', () => {
+    auth.roles = ['admin']
+    remaining.data = 15
+    renderDialog()
+    expect(screen.getByRole('checkbox')).toBeInTheDocument()
+    expect(screen.queryByText(/turnos futuros/)).toBeNull()
   })
 })

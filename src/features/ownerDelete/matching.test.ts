@@ -1,17 +1,19 @@
 import { describe, expect, it } from 'vitest'
 import {
   acceptedNames,
-  canOwnerDelete,
+  canDeleteRecords,
   confirmNameMatches,
   normalizeName,
 } from './matching'
 
-describe('canOwnerDelete', () => {
-  it('solo el dueño', () => {
-    expect(canOwnerDelete({ roles: ['owner'] })).toBe(true)
-    expect(canOwnerDelete({ roles: ['admin'] })).toBe(false)
-    expect(canOwnerDelete({ roles: ['admin', 'employee'] })).toBe(false)
-    expect(canOwnerDelete({ roles: [] })).toBe(false)
+describe('canDeleteRecords', () => {
+  it('la dirección y administración', () => {
+    expect(canDeleteRecords({ roles: ['owner'] })).toBe(true)
+    expect(canDeleteRecords({ roles: ['admin'] })).toBe(true)
+    expect(canDeleteRecords({ roles: ['admin', 'employee'] })).toBe(true)
+    expect(canDeleteRecords({ roles: ['supervisor'] })).toBe(false)
+    expect(canDeleteRecords({ roles: ['employee'] })).toBe(false)
+    expect(canDeleteRecords({ roles: [] })).toBe(false)
   })
 })
 

@@ -17,7 +17,7 @@ import { canManageAssignments } from '@/features/planning/permissions'
 import { canManageShiftTime } from '@/features/shifts/permissions'
 import { useAuth } from '@/features/auth/AuthProvider'
 import { OwnerDeleteDialog } from '@/features/ownerDelete/components/OwnerDeleteDialog'
-import { canOwnerDelete } from '@/features/ownerDelete/matching'
+import { canDeleteRecords } from '@/features/ownerDelete/matching'
 import { BankDetailsCard } from '@/features/bank/components/BankDetailsCard'
 import { useEmployeeBankDetailsQuery } from '@/features/bank/queries'
 import { ROLE_LABELS } from '@/features/auth/session'
@@ -157,6 +157,11 @@ export default function EmployeeDetailPage() {
   const isSupervisor = employee.roles.includes('supervisor')
   const canViewWithdrawals = canViewPersonWithdrawals(actor)
   const showAccess = canViewCredentials(actor, employee.roles)
+  // D-05b: nadie se elimina a sí mismo y la administración no elimina a la dirección.
+  const canDeleteHere =
+    canDeleteRecords(auth) &&
+    employee.profileId !== auth.userId &&
+    (auth.roles.includes('owner') || !employee.roles.includes('owner'))
   // Las pestañas de coordinador no existen para el resto: un enlace viejo vuelve a «Datos».
   const visibleTab: EmployeeDetailTab =
     !isSupervisor &&
@@ -244,7 +249,7 @@ export default function EmployeeDetailPage() {
                 </Link>
               </Button>
             )}
-            {canOwnerDelete(auth) && employee.profileId !== auth.userId && (
+            {canDeleteHere && (
               <Button
                 variant="ghost"
                 size="sm"
@@ -414,7 +419,7 @@ export default function EmployeeDetailPage() {
         open={openDialog === 'roles'}
         onOpenChange={(open) => setOpenDialog(open ? 'roles' : null)}
       />
-      {canOwnerDelete(auth) && openDialog === 'delete' && (
+      {canDeleteRecords(auth) && openDialog === 'delete' && (
         <OwnerDeleteDialog
           kind="employee"
           id={employee.profileId}

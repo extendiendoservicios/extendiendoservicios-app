@@ -15,7 +15,7 @@ import { isApiError } from '@/api/errors'
 import type { ServiceStatus } from '@/api/services'
 import { useAuth } from '@/features/auth/AuthProvider'
 import { canGenerateShifts } from '@/features/shifts/permissions'
-import { canOwnerDelete } from '@/features/ownerDelete/matching'
+import { canDeleteRecords } from '@/features/ownerDelete/matching'
 import { useOwnerDeleteMutation } from '@/features/ownerDelete/queries'
 import {
   formatDateOnly,
@@ -59,7 +59,7 @@ function ChangeServiceStatusDialog({
   const auth = useAuth()
   const setServiceStatus = useSetServiceStatusMutation()
   const ownerDelete = useOwnerDeleteMutation()
-  const isOwner = canOwnerDelete(auth)
+  const canDelete = canDeleteRecords(auth)
   // D-03: casilla (marcada por defecto) y fecha (mañana) de la limpieza de turnos.
   const [deleteShifts, setDeleteShifts] = useState(true)
   const [deleteFrom, setDeleteFrom] = useState<Date>(
@@ -91,17 +91,17 @@ function ChangeServiceStatusDialog({
   }
 
   const offersCleanup = statusOffersShiftCleanup(nextStatus)
-  const showOwnerCleanup = isOwner && offersCleanup
-  const deletingShifts = showOwnerCleanup && deleteShifts
+  const showCleanup = canDelete && offersCleanup
+  const deletingShifts = showCleanup && deleteShifts
   const fromIso = localDateToIsoDate(deleteFrom)
-  // Administrador: cuántos turnos quedan (solo la dirección puede eliminarlos).
+  // Quien no puede eliminar (ni la dirección ni administración): cuántos turnos quedan.
   const remainingQuery = useServiceShiftsFromCountQuery(
     service.id,
     defaultDeleteFromDate(),
-    open && offersCleanup && !isOwner,
+    open && offersCleanup && !canDelete,
   )
   const adminNotice =
-    open && offersCleanup && !isOwner
+    open && offersCleanup && !canDelete
       ? futureShiftsNotice(remainingQuery.data ?? 0)
       : null
 
@@ -181,7 +181,7 @@ function ChangeServiceStatusDialog({
           </SelectContent>
         </Select>
       </Field>
-      {showOwnerCleanup && (
+      {showCleanup && (
         <div className="flex flex-col gap-2">
           <label
             htmlFor="service-delete-shifts"

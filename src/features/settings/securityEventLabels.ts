@@ -31,7 +31,7 @@ export const SECURITY_EVENT_TYPE_LABELS: Record<SecurityEventType, string> = {
   supply_price_changed: 'Precio de insumo modificado',
   credentials_viewed: 'Contraseña consultada por administración',
   password_changed_by_user: 'Contraseña cambiada por la propia persona',
-  record_deleted: 'Registro eliminado por la dirección',
+  record_deleted: 'Registro eliminado',
 }
 
 export const SECURITY_EVENT_TYPES: SecurityEventType[] = [
@@ -74,7 +74,7 @@ const DELETED_ENTITY_LABELS: Record<string, string> = {
 
 /**
  * Texto de la columna «Detalle» de ADM-31. Hoy solo `record_deleted` lo
- * necesita: «Cliente «ACME»». Para el resto devuelve `null` (la celda muestra
+ * necesita: «Cliente «ACME»»; el turno suma cliente y personas (D-07). Para el resto devuelve `null` (la celda muestra
  * un guion).
  */
 export function describeSecurityEventDetail(event: {
@@ -91,8 +91,23 @@ export function describeSecurityEventDetail(event: {
       ? event.details.name
       : null
   const label = entity ? (DELETED_ENTITY_LABELS[entity] ?? entity) : null
-  if (label && name) {
-    return `${label} «${name}»`
+  const base = label && name ? `${label} «${name}»` : (label ?? name)
+  if (entity === 'shift' && base) {
+    // D-07: eventos nuevos suman el cliente y las personas asignadas.
+    const clientName =
+      typeof event.details.client_name === 'string' &&
+      event.details.client_name.trim() !== ''
+        ? event.details.client_name.trim()
+        : null
+    const people = Array.isArray(event.details.people)
+      ? event.details.people.filter(
+          (person): person is string =>
+            typeof person === 'string' && person.trim() !== '',
+        )
+      : []
+    return [base, clientName, people.length > 0 ? people.join(', ') : null]
+      .filter((part): part is string => part !== null)
+      .join(' · ')
   }
-  return label ?? name
+  return base
 }

@@ -4,13 +4,7 @@ import { toast } from 'sonner'
 import { ChevronRight, Download, PackageSearch } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select'
+import { Combobox } from '@/components/Combobox'
 import { DatePicker } from '@/components/DatePicker'
 import { EmptyState } from '@/components/EmptyState'
 import { isApiError } from '@/api/errors'
@@ -153,39 +147,41 @@ function ConsumptionTab() {
           >
             Mes anterior
           </Button>
-          <Select
+          <Combobox
+            aria-label="Filtrar por cliente"
+            className="w-56"
+            options={[
+              { value: 'all', label: 'Todos los clientes' },
+              ...(clientsQuery.data ?? []).map((client) => ({
+                value: client.id,
+                label: client.name,
+              })),
+            ]}
             value={clientId}
             onValueChange={(value) => {
               updateParams({ consumo_cliente: value, consumo_sede: 'all' })
             }}
-          >
-            <SelectTrigger aria-label="Filtrar por cliente">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">Todos los clientes</SelectItem>
-              {(clientsQuery.data ?? []).map((client) => (
-                <SelectItem key={client.id} value={client.id}>
-                  {client.name}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          <Select value={siteId} onValueChange={setSiteId}>
-            <SelectTrigger aria-label="Filtrar por sede">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">Todas las sedes</SelectItem>
-              {sites.map((site) => (
-                <SelectItem key={site.siteId} value={site.siteId}>
-                  {clientId === 'all'
+            searchPlaceholder="Buscar cliente…"
+            emptyText="No encontramos ningún cliente con ese nombre."
+          />
+          <Combobox
+            aria-label="Filtrar por sede"
+            className="w-56"
+            options={[
+              { value: 'all', label: 'Todas las sedes' },
+              ...sites.map((site) => ({
+                value: site.siteId,
+                label:
+                  clientId === 'all'
                     ? `${site.clientName} · ${site.siteName}`
-                    : site.siteName}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+                    : site.siteName,
+              })),
+            ]}
+            value={siteId}
+            onValueChange={setSiteId}
+            searchPlaceholder="Buscar sede…"
+            emptyText="No encontramos ninguna sede con ese nombre."
+          />
         </div>
         <div className="flex items-center gap-3">
           {consumptionQuery.dataUpdatedAt > 0 && (

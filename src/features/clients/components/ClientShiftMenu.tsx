@@ -18,7 +18,7 @@ import {
 /**
  * Menú ⋮ de un turno del calendario del cliente (P34.2, D-10): abrir el turno,
  * mover o cambiar horario (turno entero), asignar, quitar a una persona, color
- * del cliente y, solo la dirección, eliminar el turno.
+ * del cliente y, la dirección y administración, eliminar el turno.
  */
 function ClientShiftMenu({
   block,
@@ -36,7 +36,7 @@ function ClientShiftMenu({
   block: ClientCalendarBlock
   clientId: string
   clientName: string
-  /** Solo la dirección borra turnos (`canOwnerDelete`). */
+  /** La dirección y administración borran turnos (`canDeleteRecords`). */
   canDelete: boolean
   disabled?: boolean
   onOpen: (block: ClientCalendarBlock) => void

@@ -36,7 +36,7 @@ import { DeleteServiceShiftsDialog } from './DeleteServiceShiftsDialog'
 import { useAuth } from '@/features/auth/AuthProvider'
 import { OwnerDeleteDialog } from '@/features/ownerDelete/components/OwnerDeleteDialog'
 import { todayInBuenosAires } from '@/features/employees/employeeLeaveStatus'
-import { canOwnerDelete } from '@/features/ownerDelete/matching'
+import { canDeleteRecords } from '@/features/ownerDelete/matching'
 
 /** `"HH:mm:ss"` (columna `time` de Postgres) → `"HH:mm"`. */
 function shortTime(time: string): string {
@@ -129,9 +129,9 @@ function ServiceList(
   const [serviceToChangeStatus, setServiceToChangeStatus] =
     useState<ServiceSummary | null>(null)
 
-  // OD-22: eliminar servicios y turnos es solo del dueño.
+  // OD-22: eliminar servicios y turnos es de la dirección y administración.
   const auth = useAuth()
-  const ownerCanDelete = canOwnerDelete(auth)
+  const ownerCanDelete = canDeleteRecords(auth)
   const [serviceToDelete, setServiceToDelete] = useState<ServiceSummary | null>(
     null,
   )
