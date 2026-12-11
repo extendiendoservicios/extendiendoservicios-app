@@ -29,8 +29,8 @@
 // y `change_own_password` (cualquier persona con sesión cambia la suya pasando por acá, CR-04).
 // Las contraseñas no se escriben jamás en un log ni en `security_events`.
 //
-// P27.1 (OD-22, OD-23): novena acción, `delete_user` (solo dueño). Borra de verdad a un empleado:
-// primero la RPC `owner_delete_employee` (con el JWT del dueño, para que la base compruebe el rol y
+// P27.1 (OD-22, OD-23): novena acción, `delete_user` (dueño o administrativo, P43). Borra de verdad a un empleado:
+// primero la RPC `owner_delete_employee` (con el JWT de quien llama, para que la base compruebe el rol y
 // la historia y deje el evento `record_deleted` con la copia JSON) y recién después el usuario de
 // Auth con la service_role. Ver `actionDeleteUser`.
 import { createClient, type SupabaseClient } from 'npm:@supabase/supabase-js@2'
@@ -1513,12 +1513,14 @@ function mapDeleteEmployeeError(error: {
 const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
-// OD-22, OD-23: `delete_user` borra de verdad a un empleado, y solo lo puede pedir el dueño.
+// OD-22, OD-23, P43 (D-04, D-05b): `delete_user` borra de verdad a un empleado y lo puede pedir el
+// dueño o un administrativo (sin capacidad especial). El administrativo no puede borrar a quien
+// tenga el rol de dirección y nadie se borra a sí mismo.
 //
 // Diseño (el más seguro, en este orden):
-//   1. Solo el dueño (comprobado en vivo con `resolveActor`; además la RPC lo vuelve a comprobar
-//      con el JWT).
-//   2. Primero se llama a `owner_delete_employee` con el JWT del dueño. La base verifica el nombre
+//   1. Solo dueño o administrativo (comprobado en vivo con `resolveActor`; además la RPC lo vuelve
+//      a comprobar con el JWT y repite el resguardo del rol de dirección).
+//   2. Primero se llama a `owner_delete_employee` con el JWT de quien llama. La base verifica el nombre
 //      escrito, la historia (fichajes, calificaciones, stock, asignaciones en turnos con historia,
 //      otros registros que lo nombren...) y, si no hay bloqueos, borra todo lo de la base en UNA
 //      transacción y deja el evento `record_deleted` con la copia JSON. Si algo bloquea, no se
@@ -1528,7 +1530,7 @@ const UUID_RE =
 //      (el archivo, mejor esfuerzo).
 //   4. Si el paso 3 fallara, la persona ya no tiene perfil ni roles (no puede entrar a nada) y se
 //      responde AUTH_DELETE_FAILED: repetir `delete_user` termina el trabajo (un usuario de Auth
-//      sin perfil es un huérfano que solo el dueño puede terminar de borrar). El orden inverso
+//      sin perfil es un huérfano que el dueño o un administrativo pueden terminar de borrar). El orden inverso
 //      podría dejar a un empleado con historia sin su usuario.
 export async function actionDeleteUser(
   admin: SupabaseClient,
@@ -1545,11 +1547,24 @@ export async function actionDeleteUser(
     throw errors.validation('Escribí el nombre de la persona para confirmar.')
   }
 
-  if (!isOwner(actor)) {
+  if (!isOwner(actor) && !actor.roles.includes('admin')) {
     throw errors.forbidden()
   }
   if (profile_id === actor.id) {
     throw errors.cannotDeleteSelf()
+  }
+  if (!isOwner(actor)) {
+    // D-05b: un administrativo no elimina a una persona con rol de dirección.
+    const { data: targetRoles, error: targetRolesError } = await admin
+      .from('user_roles')
+      .select('role')
+      .eq('profile_id', profile_id)
+    if (targetRolesError) {
+      throw errors.internal(targetRolesError.message)
+    }
+    if ((targetRoles ?? []).some((r) => r.role === 'owner')) {
+      throw errors.forbidden()
+    }
   }
 
   const { data: profile, error: profileError } = await admin

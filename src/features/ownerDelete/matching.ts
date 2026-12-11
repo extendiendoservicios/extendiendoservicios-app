@@ -2,14 +2,14 @@ import type { OwnerDeleteKind, OwnerDeletePreview } from '@/api/ownerDelete'
 import type { Role } from '@/api/users'
 
 /**
- * Lógica pura del borrado del dueño (P27.7, OD-22 y OD-23), sin React ni
+ * Lógica pura del borrado de registros (P27.7, OD-22 y OD-23), sin React ni
  * Supabase. El servidor vuelve a verificar todo; acá solo se decide qué
  * mostrar y cuándo habilitar «Eliminar».
  */
 
-/** Solo el dueño ve las acciones de «Eliminar» (OD-22). */
-export function canOwnerDelete(actor: { roles: Role[] }): boolean {
-  return actor.roles.includes('owner')
+/** La dirección y administración ven las acciones de «Eliminar» (OD-22, D-05 de P43). */
+export function canDeleteRecords(actor: { roles: Role[] }): boolean {
+  return actor.roles.includes('owner') || actor.roles.includes('admin')
 }
 
 /** Igual que el servidor: sin mayúsculas, sin espacios de más. */

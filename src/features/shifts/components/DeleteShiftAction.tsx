@@ -3,10 +3,10 @@ import { Trash2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { useAuth } from '@/features/auth/AuthProvider'
 import { OwnerDeleteDialog } from '@/features/ownerDelete/components/OwnerDeleteDialog'
-import { canOwnerDelete } from '@/features/ownerDelete/matching'
+import { canDeleteRecords } from '@/features/ownerDelete/matching'
 
 /**
- * OD-22: «Eliminar» el turno, solo para el dueño. Va debajo del detalle del
+ * OD-22: «Eliminar» el turno, para la dirección y administración. Va debajo del detalle del
  * turno (ADM-06). Si el turno tiene historia (fichajes, supervisiones,
  * calificaciones, evidencia, tareas hechas, stock o faltantes), el diálogo lo
  * dice y no deja confirmar. El turno no pide escribir el nombre.
@@ -21,7 +21,7 @@ function DeleteShiftAction({
   const auth = useAuth()
   const [open, setOpen] = useState(false)
 
-  if (!canOwnerDelete(auth)) {
+  if (!canDeleteRecords(auth)) {
     return null
   }
 

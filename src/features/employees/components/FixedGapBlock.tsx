@@ -29,7 +29,7 @@ function FixedGapBlock({
   busy: boolean
   onReplace: (gap: FixedGap) => void
   onAssign: (gap: FixedGap) => void
-  /** D-06: «Eliminar turno» (solo la dirección, OD-22). */
+  /** D-06: «Eliminar turno» (dirección y administración, OD-22). */
   canDelete?: boolean
   onDelete?: (gap: FixedGap) => void
   /** P31.7: «Quitar de fijos del servicio» (dirección y administración). */

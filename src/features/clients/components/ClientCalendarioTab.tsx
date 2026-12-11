@@ -25,7 +25,7 @@ import {
   type ClientColorRequest,
 } from '@/features/planning/components/ClientColorChange'
 import { OwnerDeleteDialog } from '@/features/ownerDelete/components/OwnerDeleteDialog'
-import { canOwnerDelete } from '@/features/ownerDelete/matching'
+import { canDeleteRecords } from '@/features/ownerDelete/matching'
 import { useClientSitesQuery } from '@/features/clients/queries'
 import { useHolidaysQuery } from '@/features/settings/queries'
 import { formatDateOnly } from '@/features/settings/dateOnly'
@@ -112,7 +112,7 @@ function ClientCalendarioTab({
     roles: auth.roles,
     capabilities: auth.capabilities,
   })
-  const canDeleteShifts = canOwnerDelete(auth)
+  const canDeleteShifts = canDeleteRecords(auth)
 
   const [printing, setPrinting] = useState(false)
   const [highlightUncovered, setHighlightUncovered] = useState(false)

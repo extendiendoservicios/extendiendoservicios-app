@@ -3,7 +3,7 @@ import * as ownerDeleteApi from '@/api/ownerDelete'
 import type { OwnerDeleteKind } from '@/api/ownerDelete'
 
 /**
- * Hooks del borrado del dueño (P27.7, OD-22 y OD-23). La vista previa siempre
+ * Hooks del borrado de registros (P27.7, OD-22 y OD-23). La vista previa siempre
  * se pide fresca: depende de fichajes y turnos que cambian.
  */
 

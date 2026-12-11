@@ -23,9 +23,9 @@ Observaciones de los dueños del 2 de noviembre (OD-11 y OD-20 a OD-23). Backend
 - Filtros nuevos: por categoría (incluye «Sin categoría»), además de texto y estado.
 - Arriba de la sección, en el listado y en el mapa, el total de clientes activos (no depende de los filtros).
 
-## OD-22 y OD-23 · Eliminar (solo el dueño)
+## OD-22 y OD-23 · Eliminar (dirección y administración)
 
-La acción «Eliminar» solo la ve el dueño (`canOwnerDelete`). Aparece en:
+La acción «Eliminar» la ven la dirección y administración (`canDeleteRecords`, P43 D-05); el coordinador y el empleado no. Un administrativo no ve «Eliminar» en la ficha de una persona con rol de dirección (D-05b). Aparece en:
 
 | Dónde                                        | Qué borra                                                               |
 | -------------------------------------------- | ----------------------------------------------------------------------- |

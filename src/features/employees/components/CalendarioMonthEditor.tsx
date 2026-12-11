@@ -78,7 +78,7 @@ import {
   type ClientColorRequest,
 } from '@/features/planning/components/ClientColorChange'
 import { OwnerDeleteDialog } from '@/features/ownerDelete/components/OwnerDeleteDialog'
-import { canOwnerDelete } from '@/features/ownerDelete/matching'
+import { canDeleteRecords } from '@/features/ownerDelete/matching'
 import {
   DRAG_THRESHOLD_PX,
   UncoveredPanel,
@@ -125,7 +125,7 @@ interface MonthBlockProps {
   onRemove: (block: WeekBlock) => void
   /** D-05: pide cambiar el color del cliente (abre la confirmación). */
   onColorRequest: (request: ClientColorRequest) => void
-  /** D-06: «Eliminar turno», solo la dirección (OD-22). */
+  /** D-06: «Eliminar turno», dirección y administración (OD-22, P43). */
   canDelete: boolean
   onDelete: (block: WeekBlock) => void
 }
@@ -355,7 +355,7 @@ function CalendarioMonthEditor({
     capabilities: auth.capabilities,
   })
   // Borrar turnos es solo de la dirección (P27): sin eso, «Solo a» con turno nuevo no se puede deshacer.
-  const canDeleteShifts = canOwnerDelete(useAuth())
+  const canDeleteShifts = canDeleteRecords(useAuth())
   const openPath = (path: string) => void navigate(path)
 
   const blockById = useMemo(
@@ -381,7 +381,7 @@ function CalendarioMonthEditor({
   const [replaceGap, setReplaceGap] = useState<FixedGap | null>(null)
   // P31.7: fijo a quitar del servicio desde la tarjeta punteada.
   const [removeFixedGap, setRemoveFixedGap] = useState<FixedGap | null>(null)
-  // D-05: color del cliente a confirmar. D-06: turno a eliminar (solo la dirección).
+  // D-05: color del cliente a confirmar. D-06: turno a eliminar (dirección y administración).
   const [colorRequest, setColorRequest] = useState<ClientColorRequest | null>(
     null,
   )

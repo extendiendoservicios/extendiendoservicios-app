@@ -7,6 +7,19 @@ y este proyecto sigue [Versionado Semántico](https://semver.org/lang/es/) (ADR-
 
 ## [Sin publicar]
 
+## [0.41.0] - 2026-12-11
+
+Administración puede eliminar registros sin historia con registro de quién lo hizo, y buscador escribible en Consumo por cliente (P43). Migración 0098.
+
+### Agregado
+
+- Insumos › Consumo por cliente: los filtros de cliente y de sede tienen una celda para escribir parte del nombre.
+
+### Cambiado
+
+- Las personas con rol de administración pueden eliminar turnos, turnos de un servicio, servicios, sedes, clientes y empleados sin historia, con las mismas reglas que la dirección. Un administrativo no puede eliminar a una persona con rol de dirección, y nadie puede eliminarse a sí mismo.
+- Eventos de seguridad: «Registro eliminado por la dirección» pasa a «Registro eliminado» (la persona que lo hizo sigue a la vista). En un turno eliminado, el detalle suma el cliente y las personas que estaban asignadas.
+
 ## [0.40.0] - 2026-12-04
 
 Hoja impresa de jornadas del coordinador reordenada (P42.1), motivo escrito al ajustar stock (P42.2) y notas de la Agenda que se actualizan al instante (P42.3). Migración 0097.

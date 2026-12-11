@@ -44,8 +44,8 @@ const KIND_LABELS: Record<OwnerDeleteKind, string> = {
 }
 
 /**
- * OD-22 y OD-23: diálogo de borrado físico, solo del dueño (quien lo muestra
- * decide con `canOwnerDelete`; el servidor lo vuelve a verificar). Siempre
+ * OD-22 y OD-23: diálogo de borrado físico, de la dirección y administración (quien lo muestra
+ * decide con `canDeleteRecords`; el servidor lo vuelve a verificar). Siempre
  * consulta primero la vista previa: dice que es irreversible y que puede
  * alterar registros, lista lo que se borra y, si hay bloqueos, muestra cada
  * mensaje y no deja confirmar. Para confirmar hay que escribir el nombre (el
