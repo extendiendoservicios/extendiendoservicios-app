@@ -216,8 +216,12 @@ describe('ShiftsDayList: eliminar y editar un turno finalizado (D-06, D-07)', ()
     expect(dialog).toHaveAttribute('data-id', 's1')
   })
 
-  it('D-06: un administrador no ve «Eliminar» (OD-22: solo la dirección)', () => {
+  it('D-06: un administrador ve «Eliminar» y un coordinador no (P43 D-05)', () => {
     auth.roles = ['admin']
+    const { unmount } = renderList()
+    expect(screen.getByRole('button', { name: 'Eliminar' })).toBeVisible()
+    unmount()
+    auth.roles = ['supervisor']
     renderList()
     expect(screen.queryByRole('button', { name: 'Eliminar' })).toBeNull()
   })

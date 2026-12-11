@@ -261,13 +261,13 @@ describe('ClientCalendarioTab: edición (P34.2)', () => {
     expect(screen.getByRole('menuitem', { name: 'Luis Gómez' })).toBeTruthy()
   })
 
-  it('un administrador no ve «Eliminar turno»', async () => {
+  it('un administrador ve «Eliminar turno» (P43 D-05)', async () => {
     state.auth = { roles: ['admin'], capabilities: [] }
     renderTab(true)
     await openMenu(/Opciones del turno de Sede Norte/)
     expect(
-      screen.queryByRole('menuitem', { name: 'Eliminar turno' }),
-    ).toBeNull()
+      screen.getByRole('menuitem', { name: 'Eliminar turno' }),
+    ).toBeInTheDocument()
   })
 
   it('en solo lectura no hay ⋮ ni «+» ni horas editables', () => {

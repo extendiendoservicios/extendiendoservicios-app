@@ -20,7 +20,7 @@ import type { ShiftStatus as BadgeShiftStatus } from '@/components/status'
 import type { ShiftListRow } from '@/api/shifts'
 import { useAuth } from '@/features/auth/AuthProvider'
 import { OwnerDeleteDialog } from '@/features/ownerDelete/components/OwnerDeleteDialog'
-import { canOwnerDelete } from '@/features/ownerDelete/matching'
+import { canDeleteRecords } from '@/features/ownerDelete/matching'
 import {
   addDaysToIsoDate,
   formatDateOnly,
@@ -116,7 +116,7 @@ function ShiftsDayList({ date, onDateChange }: ShiftsDayListProps) {
   const canCancel = canCancelShift(actor)
   const [cancelTarget, setCancelTarget] = useState<ShiftListRow | null>(null)
   // D-06: eliminar un turno es solo de la dirección (OD-22); el diálogo explica si tiene historia.
-  const canDelete = canOwnerDelete(auth)
+  const canDelete = canDeleteRecords(auth)
   const [deleteTarget, setDeleteTarget] = useState<ShiftListRow | null>(null)
   const [colorBy, setColorBy] = useColorBy()
   const [filters, setFilters] = useCalendarFilters()

@@ -291,17 +291,17 @@ insert into public.clients (id, legal_name, status, calendar_color, created_by) 
 select app.log_security_event('sign_in'::public.security_event_type, 'f7800000-0000-0000-0000-0000000000a1', null, jsonb_build_object('ok', true));
 
 -- ---------------------------------------------------------------------------------------------
--- 2.1 Permisos: solo el dueño
+-- 2.1 Permisos: solo dueño o administrador (0098 abrió el borrado a administradores)
 -- ---------------------------------------------------------------------------------------------
 
-select tests_0078.as_user('test-db0078-admin@example.com');
-select is(tests_0078.err_hint($$select public.owner_delete_preview_shift('f7800000-0000-0000-0000-000000000701')$$), 'FORBIDDEN', 'un administrador no ve la vista previa de un borrado');
-select is(tests_0078.err_hint($$select public.owner_delete_shift('f7800000-0000-0000-0000-000000000701')$$), 'FORBIDDEN', 'un administrador no borra turnos');
-select is(tests_0078.err_hint($$select public.owner_delete_service('f7800000-0000-0000-0000-000000000622', 'Servicio Sin Turnos 0078')$$), 'FORBIDDEN', 'un administrador no borra servicios');
-select is(tests_0078.err_hint($$select public.owner_delete_service_shifts('f7800000-0000-0000-0000-000000000621', app.today(), 'Servicio Uno 0078')$$), 'FORBIDDEN', 'un administrador no borra turnos de un servicio');
-select is(tests_0078.err_hint($$select public.owner_delete_site('f7800000-0000-0000-0000-000000000612', 'Sede Vacía 0078')$$), 'FORBIDDEN', 'un administrador no borra sedes');
-select is(tests_0078.err_hint($$select public.owner_delete_client('f7800000-0000-0000-0000-000000000602', 'Dos 0078')$$), 'FORBIDDEN', 'un administrador no borra clientes');
-select is(tests_0078.err_hint($$select public.owner_delete_employee('f7800000-0000-0000-0000-0000000000a1', 'Elena Libre')$$), 'FORBIDDEN', 'un administrador no borra empleados');
+select tests_0078.as_user('test-db0078-sup@example.com');
+select is(tests_0078.err_hint($$select public.owner_delete_preview_shift('f7800000-0000-0000-0000-000000000701')$$), 'FORBIDDEN', 'un coordinador no ve la vista previa de un borrado');
+select is(tests_0078.err_hint($$select public.owner_delete_shift('f7800000-0000-0000-0000-000000000701')$$), 'FORBIDDEN', 'un coordinador no borra turnos');
+select is(tests_0078.err_hint($$select public.owner_delete_service('f7800000-0000-0000-0000-000000000622', 'Servicio Sin Turnos 0078')$$), 'FORBIDDEN', 'un coordinador no borra servicios');
+select is(tests_0078.err_hint($$select public.owner_delete_service_shifts('f7800000-0000-0000-0000-000000000621', app.today(), 'Servicio Uno 0078')$$), 'FORBIDDEN', 'un coordinador no borra turnos de un servicio');
+select is(tests_0078.err_hint($$select public.owner_delete_site('f7800000-0000-0000-0000-000000000612', 'Sede Vacía 0078')$$), 'FORBIDDEN', 'un coordinador no borra sedes');
+select is(tests_0078.err_hint($$select public.owner_delete_client('f7800000-0000-0000-0000-000000000602', 'Dos 0078')$$), 'FORBIDDEN', 'un coordinador no borra clientes');
+select is(tests_0078.err_hint($$select public.owner_delete_employee('f7800000-0000-0000-0000-0000000000a1', 'Elena Libre')$$), 'FORBIDDEN', 'un coordinador no borra empleados');
 select tests_0078.as_user('test-db0078-sup@example.com');
 select is(tests_0078.err_hint($$select public.owner_delete_preview_client('f7800000-0000-0000-0000-000000000602')$$), 'FORBIDDEN', 'un coordinador no ve la vista previa');
 select tests_0078.as_user('test-db0078-e1@example.com');

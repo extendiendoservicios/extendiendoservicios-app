@@ -15,7 +15,7 @@ import { todayInBuenosAires } from '@/features/employees/employeeLeaveStatus'
 import { localDateToIsoDate } from '@/features/settings/dateOnly'
 
 /**
- * OD-22: «Eliminar turnos sin historia desde [fecha]» (solo el dueño).
+ * OD-22: «Eliminar turnos sin historia desde [fecha]» (dirección y administración).
  * Primero se elige la fecha (por defecto hoy); después se abre el diálogo de
  * borrado con su vista previa: cuántos turnos se borran y cuáles se saltean por
  * tener historia.

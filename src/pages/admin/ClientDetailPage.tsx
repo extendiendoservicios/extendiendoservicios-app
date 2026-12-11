@@ -23,7 +23,7 @@ import { canManageShiftTime } from '@/features/shifts/permissions'
 import { ClientContactsPanel } from '@/features/clients/components/ClientContactsPanel'
 import { PreferredSupervisorsBlock } from '@/features/supervisions/components/PreferredSupervisorsBlock'
 import { OwnerDeleteDialog } from '@/features/ownerDelete/components/OwnerDeleteDialog'
-import { canOwnerDelete } from '@/features/ownerDelete/matching'
+import { canDeleteRecords } from '@/features/ownerDelete/matching'
 import { useAuth } from '@/features/auth/AuthProvider'
 import { ChangeClientStatusDialog } from '@/features/clients/components/ChangeClientStatusDialog'
 import { ClientTemplateSummary } from '@/features/checklists/components/ClientTemplateSummary'
@@ -183,7 +183,7 @@ export default function ClientDetailPage() {
           <Button asChild size="sm" icon={Pencil}>
             <Link to={`/admin/clientes/${client.id}/editar`}>Editar</Link>
           </Button>
-          {canOwnerDelete(auth) && (
+          {canDeleteRecords(auth) && (
             <Button
               variant="ghost"
               size="sm"
@@ -294,7 +294,7 @@ export default function ClientDetailPage() {
         open={isChangeStatusOpen}
         onOpenChange={setChangeStatusOpen}
       />
-      {canOwnerDelete(auth) && isDeleteOpen && (
+      {canDeleteRecords(auth) && isDeleteOpen && (
         <OwnerDeleteDialog
           kind="client"
           id={client.id}

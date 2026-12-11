@@ -1,5 +1,6 @@
 // Tests Deno de P27.1 (OD-22, OD-23) sobre la Edge Function `admin-users`: la acción `delete_user`.
-//   - Solo el dueño (un administrador, aun con manage_users, recibe FORBIDDEN y no se toca nada).
+//   - Dueño o administrativo (P43); un coordinador o empleado recibe FORBIDDEN y no se toca nada.
+//   - Un administrativo no borra a una persona con rol owner.
 //   - Validaciones de entrada y que nadie se borre a sí mismo.
 //   - El orden: primero la RPC `owner_delete_employee` con el JWT del dueño y, solo si salió bien,
 //     el usuario de Auth y el avatar. Si la base bloquea (historia) o el nombre no coincide, Auth
@@ -233,24 +234,66 @@ async function falla(fn: () => Promise<unknown>): Promise<DomainError> {
 }
 
 Deno.test(
-  'delete_user: un administrador (aun con manage_users) recibe FORBIDDEN y no se toca nada',
+  'delete_user: un empleado o un coordinador recibe FORBIDDEN y no se toca nada',
+  async () => {
+    for (const rol of ['employee', 'supervisor'] as const) {
+      const st = nuevoEstado()
+      st.roles[ID.empleado] = [rol]
+      const { rpc, llamadas } = fakeRpc(st, OK)
+      const e = await falla(() =>
+        actionDeleteUser(
+          fakeAdmin(st),
+          actor(ID.empleado, st),
+          { profile_id: ID.admin, confirm_name: 'Ana Pérez' },
+          null,
+          rpc,
+        ),
+      )
+      assertEquals(e.hint, 'FORBIDDEN')
+      assertEquals(e.status, 403)
+      assertEquals(llamadas.length, 0)
+      assert(st.auth.has(ID.admin))
+      assertEquals(st.bitacora, [])
+    }
+  },
+)
+
+Deno.test(
+  'delete_user: un administrativo no borra a una persona con rol owner',
   async () => {
     const st = nuevoEstado()
+    st.capacidades[ID.admin] = []
     const { rpc, llamadas } = fakeRpc(st, OK)
     const e = await falla(() =>
       actionDeleteUser(
         fakeAdmin(st),
         actor(ID.admin, st),
-        { profile_id: ID.empleado, confirm_name: 'Ana Pérez' },
+        { profile_id: ID.dueno, confirm_name: 'Dueño Uno' },
         null,
         rpc,
       ),
     )
     assertEquals(e.hint, 'FORBIDDEN')
-    assertEquals(e.status, 403)
     assertEquals(llamadas.length, 0)
-    assert(st.auth.has(ID.empleado))
-    assertEquals(st.bitacora, [])
+    assert(st.auth.has(ID.dueno))
+  },
+)
+
+Deno.test(
+  'delete_user: un administrativo (sin manage_users) borra a un empleado con su propio JWT',
+  async () => {
+    const st = nuevoEstado()
+    st.capacidades[ID.admin] = []
+    const { rpc, llamadas } = fakeRpc(st, OK)
+    await actionDeleteUser(
+      fakeAdmin(st),
+      actor(ID.admin, st),
+      { profile_id: ID.empleado, confirm_name: 'Ana Pérez' },
+      null,
+      rpc,
+    )
+    assertEquals(llamadas.length, 1)
+    assert(!st.auth.has(ID.empleado))
   },
 )
 
@@ -512,19 +555,19 @@ Deno.test(
 )
 
 Deno.test(
-  'delete_user por HTTP: está registrada en el router y un administrador recibe 403 y queda el intento rechazado',
+  'delete_user por HTTP: está registrada en el router y un empleado recibe 403 y queda el intento rechazado',
   async () => {
     const st = nuevoEstado()
     const res = await handleRequest(
       new Request('https://example.supabase.co/functions/v1/admin-users', {
         method: 'POST',
         headers: {
-          Authorization: `Bearer ${ID.admin}`,
+          Authorization: `Bearer ${ID.empleado}`,
           'Content-Type': 'application/json',
         },
         body: JSON.stringify({
           action: 'delete_user',
-          profile_id: ID.empleado,
+          profile_id: ID.admin,
           confirm_name: 'Ana Pérez',
         }),
       }),
@@ -536,6 +579,6 @@ Deno.test(
     assertEquals(st.eventos.length, 1)
     assertEquals(st.eventos[0].event_type, 'admin_action_rejected')
     assertEquals((st.eventos[0].details as Fila).action, 'delete_user')
-    assert(st.auth.has(ID.empleado))
+    assert(st.auth.has(ID.admin))
   },
 )

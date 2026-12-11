@@ -5,8 +5,8 @@ import { addDaysToIsoDate } from '@/features/settings/dateOnly'
 
 /**
  * Finalizar o pausar un servicio (P31.3, D-03): lógica sin React de lo que
- * pasa con sus turnos futuros. Solo la dirección los elimina (OD-22); el
- * administrador ve cuántos quedan.
+ * pasa con sus turnos futuros. La dirección y administración los eliminan (D-05, P43); quien no puede
+ * borrar ve cuántos quedan.
  */
 
 /** Fecha por omisión de «Eliminar los turnos desde»: mañana (hora de Buenos Aires). */
@@ -41,7 +41,7 @@ export function statusEffectDescription(
   }
 }
 
-/** Aviso del administrador: quedan turnos futuros que solo la dirección puede eliminar. */
+/** Aviso para quien no puede eliminar: quedan turnos futuros que la dirección puede eliminar. */
 export function futureShiftsNotice(count: number): string | null {
   if (count <= 0) {
     return null
