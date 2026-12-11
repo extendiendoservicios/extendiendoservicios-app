@@ -176,13 +176,18 @@ export async function pickDate(
   if (currentMonth === 0) {
     throw new Error(`Mes no reconocido en el aria-label del día: "${match[2]}"`)
   }
-  const yearDiff = target.year - Number(match[3])
-  for (let i = 0; i < Math.abs(yearDiff); i++) {
-    await page.keyboard.press(yearDiff >= 0 ? 'Shift+PageDown' : 'Shift+PageUp')
+  // Los meses totales se reparten en años enteros (`Shift+PageDown`) y el resto en meses
+  // (`PageDown`): así un salto chico que cruza de año (dic → ene) no usa el atajo de un año, que
+  // un calendario con fecha mínima o máxima (p. ej. «Repetir hasta») frena sin avisar.
+  const totalMeses =
+    (target.year - Number(match[3])) * 12 + (target.month - currentMonth)
+  const anios = Math.trunc(totalMeses / 12)
+  const meses = totalMeses - anios * 12
+  for (let i = 0; i < Math.abs(anios); i++) {
+    await page.keyboard.press(anios >= 0 ? 'Shift+PageDown' : 'Shift+PageUp')
   }
-  const monthDiff = target.month - currentMonth
-  for (let i = 0; i < Math.abs(monthDiff); i++) {
-    await page.keyboard.press(monthDiff >= 0 ? 'PageDown' : 'PageUp')
+  for (let i = 0; i < Math.abs(meses); i++) {
+    await page.keyboard.press(meses >= 0 ? 'PageDown' : 'PageUp')
   }
   const dayDiff = target.day - Number(match[1])
   for (let i = 0; i < Math.abs(dayDiff); i++) {

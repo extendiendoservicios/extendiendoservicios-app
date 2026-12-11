@@ -73,10 +73,16 @@ export async function createDisposableUser(
  * cascada borraría los `security_events` de la persona. No las toques.
  *
  * Las cuentas de esta suite sí son descartables y no deben dejar rastro en `App_dev`, así que
- * acá se borran a mano, en orden: primero `security_events` y `profiles` con la clave de
+ * acá se borran a mano, en orden: primero `security_events`, `account_credentials` y `profiles` con la clave de
  * servicio (el `delete` no dispara el trigger de `app` que le bloquea el `update` a
  * `service_role`), después la cuenta de Auth. Solo para cuentas `e2e-auth-*` creadas por la
  * propia suite; nunca para usuarios reales.
+ *
+ * `account_credentials` (0075, P26.1): al cambiar la contraseña con el enlace de recuperación la
+ * Edge Function `admin-users` guarda una copia cifrada (`source = 'recovery'`) en una fila con
+ * `profile_id` y `set_by` que referencian `profiles (id)` sin cascada. Sin borrarla antes, el
+ * `delete` de `profiles` falla (el error no se mira) y `deleteUser` responde "Database error
+ * deleting user". Desde la app esa fila la borra `owner_delete_employee` (0078).
  */
 export async function deleteDisposableUser(
   admin: SupabaseClient,
@@ -86,12 +92,21 @@ export async function deleteDisposableUser(
     .from('security_events')
     .delete()
     .or(`actor_id.eq.${userId},target_id.eq.${userId}`)
-  await admin.from('profiles').delete().eq('id', userId)
+  await admin.from('account_credentials').delete().eq('profile_id', userId)
+  const { error: errorPerfil } = await admin
+    .from('profiles')
+    .delete()
+    .eq('id', userId)
+  if (errorPerfil) {
+    throw new Error(
+      `No se pudo borrar el perfil de la cuenta descartable ${userId}: ${errorPerfil.message}`,
+    )
+  }
   const { error } = await admin.auth.admin.deleteUser(userId)
   if (error) {
     throw new Error(
       `No se pudo borrar la cuenta descartable ${userId}, aun después de borrar sus filas de ` +
-        `security_events y profiles: ${error.message}`,
+        `security_events, account_credentials y profiles: ${error.message}`,
     )
   }
 }

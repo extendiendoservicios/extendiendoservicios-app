@@ -39,7 +39,7 @@ function CoordinatorCard({
       <header className="flex flex-wrap items-center justify-between gap-2">
         <Link
           to={coordinatorWorkdayPath(card.supervisorId)}
-          className="min-w-0 text-[14px] font-semibold text-text hover:text-primary-800"
+          className="inline-flex min-w-0 items-center text-[14px] font-semibold text-text hover:text-primary-800 max-md:min-h-11"
         >
           {card.name}
         </Link>

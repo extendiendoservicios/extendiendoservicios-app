@@ -8,8 +8,14 @@
 
 import { expect, type Locator, type Page } from '@playwright/test'
 
-/** Milímetros de una hoja A4 y márgenes de `@page` (print.css). */
-export const A4 = { ancho: 210, alto: 297, margen: 15 } as const
+/** Milímetros de una hoja A4 y márgenes de `@page` (print.css), por orientación (OD-18). */
+export const A4_VERTICAL = { ancho: 210, alto: 297, margen: 15 } as const
+export const A4_HORIZONTAL = { ancho: 297, alto: 210, margen: 10 } as const
+export type OrientacionHoja = 'vertical' | 'horizontal'
+
+function dimensiones(orientacion: OrientacionHoja) {
+  return orientacion === 'horizontal' ? A4_HORIZONTAL : A4_VERTICAL
+}
 
 /** Encabezados de las columnas que nunca parten su contenido. */
 export const COLUMNAS_CORTAS = [
@@ -117,20 +123,30 @@ export async function medirHoja(page: Page): Promise<MedidaHoja> {
   )
 }
 
-/** El ancho es 210 mm y el alto un múltiplo entero de 297 mm. */
-export function expectHojaA4(medida: MedidaHoja): void {
+/**
+ * El ancho es el de una A4 y el alto un múltiplo entero de su alto. Desde OD-18 (P27) los informes
+ * de asistencia salen en A4 horizontal (297 mm de ancho, páginas de 210 mm); es la orientación por
+ * omisión.
+ */
+export function expectHojaA4(
+  medida: MedidaHoja,
+  orientacion: OrientacionHoja = 'horizontal',
+): void {
+  const A4 = dimensiones(orientacion)
   expect(medida.anchoMm, 'ancho de la hoja (mm)').toBeCloseTo(A4.ancho, 0)
   const paginas = medida.altoMm / A4.alto
   expect(paginas, `alto ${medida.altoMm.toFixed(1)} mm`).toBeGreaterThan(0.99)
   expect(
     Math.abs(paginas - Math.round(paginas)) * A4.alto,
-    `el alto (${medida.altoMm.toFixed(1)} mm) es múltiplo de 297 mm`,
+    `el alto (${medida.altoMm.toFixed(1)} mm) es múltiplo de ${A4.alto} mm`,
   ).toBeLessThan(0.6)
 }
 
 /** El bloque de firmas está entero dentro del alto útil (297 − 2×15 mm) de una misma página. */
 export function expectFirmasSinCruzar(medida: MedidaHoja): void {
   expect(medida.firmas, 'hay bloque de firmas').not.toBeNull()
+  // La orientación se deduce del ancho medido (297 mm = horizontal).
+  const A4 = dimensiones(medida.anchoMm > 250 ? 'horizontal' : 'vertical')
   const { arribaMm, abajoMm } = medida.firmas!
   const pagina = Math.floor((arribaMm + 0.01) / A4.alto)
   const limiteInferior = pagina * A4.alto + A4.alto - A4.margen

@@ -68,7 +68,14 @@ test.describe('Insumos del coordinador en el celular', () => {
         await sc.prioridad('supervisor1', { clientId: preferido.id })
 
         await page.goto('/sup/insumos/retirar')
-        await page.getByLabel('Buscar por cliente o sede').fill('insumos-sup')
+        // El buscador solo aparece con 6 destinos o más (SEARCH_THRESHOLD): depende de cuántos
+        // turnos de los próximos 7 días haya en App_dev. Se espera a que la lista esté cargada y,
+        // si hay buscador, se acota a los datos de esta prueba.
+        await expect(
+          page.getByRole('radio', { name: new RegExp(otro.name) }),
+        ).toBeVisible()
+        const buscador = page.getByLabel('Buscar por cliente o sede')
+        if ((await buscador.count()) > 0) await buscador.fill('insumos-sup')
 
         await test.step('«Mis sedes» (la preferida) va antes que «Otras sedes»', async () => {
           const mis = page.getByText('Mis sedes', { exact: true })

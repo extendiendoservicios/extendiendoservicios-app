@@ -77,7 +77,7 @@ const DESKTOP_QUERY = '(min-width: 1024px)'
  */
 const DAY_LIST_SCROLL_CLASS =
   'max-h-[calc(100dvh-16rem)] min-h-64 overflow-auto [&_td]:px-2 [&_th]:px-2'
-const DAY_LIST_MIN_WIDTH = 'lg:min-w-[44rem]'
+const DAY_LIST_MIN_WIDTH = 'lg:min-w-[44rem] lg:[&_table]:min-w-0'
 
 /** `"YYYY-MM-DD"` → `Date` para `DatePicker` (mismo criterio que `isoDateToDate` de `ServiceFormPage`). */
 function isoDateToDate(isoDate: string): Date {
@@ -195,7 +195,7 @@ function ShiftsDayList({ date, onDateChange }: ShiftsDayListProps) {
       id: 'client',
       accessorFn: (row) => `${row.clientName} ${row.siteName}`.toLowerCase(),
       header: 'Cliente · sede',
-      meta: { card: 'subtitle', width: '19%' },
+      meta: { card: 'subtitle', width: '16%' },
       cell: ({ row }) => {
         const label = `${row.original.clientName} · ${row.original.siteName}`
         const colors =
@@ -285,7 +285,7 @@ function ShiftsDayList({ date, onDateChange }: ShiftsDayListProps) {
         ).full.toLowerCase() || undefined,
       sortUndefined: 'last',
       header: 'Asignados',
-      meta: { card: 'meta', cardLabel: 'Asignados', width: '13%' },
+      meta: { card: 'meta', cardLabel: 'Asignados', width: '12%' },
       cell: ({ row }) => {
         const { employees } = peopleOfShift(people, row.original.id)
         if (employees.length === 0) {
@@ -353,7 +353,7 @@ function ShiftsDayList({ date, onDateChange }: ShiftsDayListProps) {
       enableSorting: false,
       enableResizing: false,
       header: 'Acciones',
-      meta: { card: 'trailing', width: canDelete ? '9.5rem' : '7.5rem' },
+      meta: { card: 'trailing', width: canDelete ? '8.75rem' : '7.5rem' },
       cell: ({ row }) => {
         const shift = row.original
         // D-07: un turno finalizado también se edita (solo el horario, no la fecha).

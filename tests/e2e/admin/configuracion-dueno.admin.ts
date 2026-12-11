@@ -141,11 +141,14 @@ test.describe('configuración del dueño (ADM-28 a ADM-31)', () => {
       try {
         await page.goto('/admin/configuracion/criterios')
         await page.getByRole('button', { name: 'Nuevo criterio' }).click()
-        await page.getByLabel('Título').fill(titulo)
-        await page
-          .getByLabel('Descripción')
+        // Dentro del panel del formulario: en la pantalla hay otros elementos cuyo nombre
+        // accesible contiene «Título» (p. ej. la columna de la tabla), y «getByLabel» los toma.
+        const formulario = page.getByRole('dialog')
+        await formulario.getByLabel('Título', { exact: true }).fill(titulo)
+        await formulario
+          .getByLabel('Descripción', { exact: true })
           .fill('e2e: criterio de prueba, se cierra al terminar')
-        await page
+        await formulario
           .getByRole('button', { name: /^(Agregar|Guardar)/ })
           .last()
           .click()

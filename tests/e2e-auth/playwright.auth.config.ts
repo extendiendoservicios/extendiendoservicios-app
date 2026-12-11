@@ -38,7 +38,12 @@ export default defineConfig({
   fullyParallel: false, // cuentas descartables por test: sin necesidad de paralelismo acá.
   retries: 0,
   reporter: 'html',
-  timeout: 30_000,
+  // Cada paso de esta suite es un viaje de ida y vuelta a Auth de App_dev (ingresar, baneo, enlace
+  // de recuperación). En la corrida completa de CI otros ocho trabajos usan el mismo proyecto a la
+  // vez y Auth responde en más de 5 s (el `expect` por omisión) y a veces más de 30 s por test:
+  // se da margen a la respuesta del servidor, no a una carrera de la pantalla.
+  timeout: 60_000,
+  expect: { timeout: 15_000 },
   use: {
     baseURL: E2E_AUTH_BASE_URL,
     trace: 'on-first-retry',
