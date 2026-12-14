@@ -585,12 +585,12 @@ describe('coordinador: avisos abiertos y retiro en nombre de (P44.4)', () => {
     expect('price' in (rows[0] ?? {})).toBe(false)
   })
 
-  it('fetchWithdrawalPeople lee v_people_basic y deja afuera a quien está logueado', async () => {
+  it('fetchWithdrawalPeople lee v_withdrawal_people y deja afuera a quien está logueado', async () => {
     fromMock.mockReturnValue(
       makeChainable({
         data: [
-          { profile_id: 'me', first_name: 'Cora', last_name: 'Díaz' },
-          { profile_id: 'p1', first_name: 'Ana', last_name: 'Pérez' },
+          { id: 'me', display_name: 'Cora Díaz' },
+          { id: 'p1', display_name: 'Ana Pérez' },
         ],
         error: null,
       }),
@@ -598,7 +598,7 @@ describe('coordinador: avisos abiertos y retiro en nombre de (P44.4)', () => {
 
     const people = await fetchWithdrawalPeople('me')
 
-    expect(fromMock).toHaveBeenCalledWith('v_people_basic')
+    expect(fromMock).toHaveBeenCalledWith('v_withdrawal_people')
     expect(people).toEqual([{ profileId: 'p1', name: 'Ana Pérez' }])
   })
 

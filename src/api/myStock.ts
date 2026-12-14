@@ -455,25 +455,24 @@ export async function fetchOpenShortageReports(): Promise<
 }
 
 /**
- * Personas a las que el coordinador puede cargarles un retiro: las que ve en
- * `v_people_basic` (los empleados de sus turnos), sin la propia. La RPC valida
- * que la persona esté activa (`PERSON_NOT_FOUND`).
+ * Personas a las que el coordinador puede cargarles un retiro: `v_withdrawal_people`
+ * (empleados y coordinadores activos de toda la empresa, las mismas que acepta
+ * `register_withdrawal`), sin la propia.
  */
 export async function fetchWithdrawalPeople(
   selfId: string | null,
 ): Promise<WithdrawalPerson[]> {
   const { data, error } = await supabase
-    .from('v_people_basic')
-    .select('profile_id, first_name, last_name')
-    .order('last_name', { ascending: true })
-    .order('first_name', { ascending: true })
+    .from('v_withdrawal_people')
+    .select('id, display_name')
+    .order('display_name', { ascending: true })
 
   if (error) throw fromPostgrestError(error)
   return (data ?? [])
-    .filter((row) => row.profile_id && row.profile_id !== selfId)
+    .filter((row) => row.id && row.id !== selfId)
     .map((row) => ({
-      profileId: row.profile_id as string,
-      name: `${row.first_name ?? ''} ${row.last_name ?? ''}`.trim(),
+      profileId: row.id as string,
+      name: row.display_name ?? '',
     }))
 }
 
