@@ -1,4 +1,5 @@
-import { useMemo } from 'react'
+import { useEffect, useMemo, useState } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
 import { Controller, useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { toast } from 'sonner'
@@ -15,11 +16,15 @@ import { SegmentedControl } from '@/components/SegmentedControl'
 import {
   ANNOUNCEMENT_BODY_MAX,
   ANNOUNCEMENT_TITLE_MAX,
+  announcementMediaErrorMessage,
+  removeAnnouncementImage,
+  uploadAnnouncementImage,
 } from '@/api/announcements'
 import { isApiError } from '@/api/errors'
 import { useEmployeesQuery } from '@/features/employees/queries'
 import { localDateToIsoDate } from '@/features/settings/dateOnly'
 import {
+  announcementsKeys,
   useAnnouncementQuery,
   useAnnouncementRecipientIdsQuery,
   useCreateAnnouncementMutation,
@@ -32,6 +37,15 @@ import {
   createAnnouncementFormSchema,
   type AnnouncementFormValues,
 } from '@/features/announcements/schemas'
+import {
+  AnnouncementMediaFields,
+  videoInputError,
+} from './AnnouncementMediaFields'
+import type { PreparedImage } from '@/features/announcements/imageFiles'
+import {
+  parseYoutubeId,
+  youtubeWatchUrl,
+} from '@/features/announcements/youtube'
 import { RecipientPicker, type RecipientCandidate } from './RecipientPicker'
 import { useBackTo, useLeaveForm } from '@/app/shells/backNavigation'
 
@@ -88,6 +102,21 @@ export function AnnouncementForm({
   const updateMutation = useUpdateAnnouncementMutation(announcementId ?? '')
   const isSaving = createMutation.isPending || updateMutation.isPending
 
+  // Imágenes y video (P44): opcionales; se guardan junto con el anuncio.
+  const queryClient = useQueryClient()
+  const [pendingImages, setPendingImages] = useState<PreparedImage[]>([])
+  const [removedImageIds, setRemovedImageIds] = useState<string[]>([])
+  const [videoInput, setVideoInput] = useState('')
+  const [mediaLoadedFor, setMediaLoadedFor] = useState<string | null>(null)
+  useEffect(() => {
+    if (announcement && mediaLoadedFor !== announcement.id) {
+      setMediaLoadedFor(announcement.id)
+      setVideoInput(
+        announcement.videoId ? youtubeWatchUrl(announcement.videoId) : '',
+      )
+    }
+  }, [announcement, mediaLoadedFor])
+
   const schema = useMemo(
     () =>
       createAnnouncementFormSchema({
@@ -141,21 +170,60 @@ export function AnnouncementForm({
   const today = localDateToIsoDate(new Date())
 
   async function onSubmit(values: AnnouncementFormValues) {
-    const input = announcementValuesToInput(values)
+    if (videoInputError(videoInput)) return
+    // `update_announcement` reemplaza todo: se manda siempre el video actual.
+    const input = announcementValuesToInput(values, parseYoutubeId(videoInput))
+    let savedId = announcementId
     try {
       if (isEditMode) {
         await updateMutation.mutateAsync(input)
-        toast.success('Guardamos los cambios del anuncio.')
-        leaveForm(`/admin/anuncios/${announcementId}`, 'edit')
       } else {
-        const id = await createMutation.mutateAsync(input)
-        toast.success('Publicamos el anuncio.')
-        leaveForm(`/admin/anuncios/${id}`, 'create')
+        savedId = await createMutation.mutateAsync(input)
       }
     } catch (error) {
       toast.error(
         isApiError(error) ? error.message : 'No pudimos guardar el anuncio.',
       )
+      return
+    }
+
+    // Imágenes: primero las que se quitan, después las nuevas.
+    let mediaError: string | null = null
+    try {
+      for (const imageId of removedImageIds) {
+        await removeAnnouncementImage(imageId)
+      }
+      for (const item of pendingImages) {
+        await uploadAnnouncementImage(savedId as string, {
+          file: item.media.file,
+          thumbnail: item.media.thumbnail,
+          width: item.media.width,
+          height: item.media.height,
+        })
+      }
+    } catch (error) {
+      mediaError = announcementMediaErrorMessage(
+        error,
+        'No pudimos subir las imágenes.',
+      )
+    }
+    await queryClient.invalidateQueries({ queryKey: announcementsKeys.all })
+
+    if (mediaError) {
+      toast.error(
+        `${isEditMode ? 'Guardamos el anuncio' : 'Publicamos el anuncio'}, pero hubo un problema con las imágenes: ${mediaError} Podés volver a intentarlo desde Editar.`,
+      )
+    } else {
+      toast.success(
+        isEditMode
+          ? 'Guardamos los cambios del anuncio.'
+          : 'Publicamos el anuncio.',
+      )
+    }
+    if (isEditMode) {
+      leaveForm(`/admin/anuncios/${announcementId}`, 'edit')
+    } else {
+      leaveForm(`/admin/anuncios/${savedId}`, 'create')
     }
   }
 
@@ -203,8 +271,8 @@ export function AnnouncementForm({
       {isEditMode && (
         <Alert>
           <AlertDescription>
-            Si cambiás el título o el texto, quienes ya lo leyeron lo van a
-            volver a ver.
+            Si cambiás el título, el texto, las imágenes o el video, quienes ya
+            lo leyeron lo van a volver a ver.
           </AlertDescription>
         </Alert>
       )}
@@ -241,6 +309,20 @@ export function AnnouncementForm({
           {errors.body && <FieldError>{errors.body.message}</FieldError>}
         </Field>
       </div>
+
+      <AnnouncementMediaFields
+        existing={announcement?.images ?? []}
+        removedIds={removedImageIds}
+        onToggleRemoved={(id) =>
+          setRemovedImageIds((ids) =>
+            ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id],
+          )
+        }
+        pending={pendingImages}
+        onPendingChange={setPendingImages}
+        videoInput={videoInput}
+        onVideoInputChange={setVideoInput}
+      />
 
       <div className="flex flex-col gap-4 rounded-lg border border-border bg-surface p-5">
         <Field>

@@ -45,7 +45,53 @@ export interface AgendaGridDay {
 
 export type AgendaGridWeek = AgendaGridDay[]
 
-/** Eventos por fecha, en el orden en que vienen (posición y carga). */
+/**
+ * Hora de inicio de un evento (D-05), en minutos desde la medianoche, si su
+ * campo Hora empieza con una hora reconocible: `9`, `9:30`, `09:30 h`, `9.30`,
+ * `9 a 12`. Devuelve `null` si no (texto libre, `2026`, hora fuera de rango).
+ */
+export function leadingTimeMinutes(
+  text: string | null | undefined,
+): number | null {
+  const match = /^\s*(\d{1,2})(?:[:.](\d{2}))?(?!\d)/.exec(text ?? '')
+  if (!match) {
+    return null
+  }
+  const hours = Number(match[1])
+  const minutes = match[2] ? Number(match[2]) : 0
+  if (hours > 23 || minutes > 59) {
+    return null
+  }
+  return hours * 60 + minutes
+}
+
+/**
+ * Orden de los eventos dentro de una celda (D-05): primero los que tienen una
+ * hora reconocible, por hora; después los demás, en el orden en que vienen.
+ * Estable y sin tocar la lista original.
+ */
+export function sortEventsByTime(events: AgendaItem[]): AgendaItem[] {
+  const keyed = events.map((item, index) => ({
+    item,
+    index,
+    minutes: leadingTimeMinutes(item.timeText),
+  }))
+  keyed.sort((a, b) => {
+    if (a.minutes !== null && b.minutes !== null) {
+      return a.minutes - b.minutes || a.index - b.index
+    }
+    if (a.minutes !== null) {
+      return -1
+    }
+    if (b.minutes !== null) {
+      return 1
+    }
+    return a.index - b.index
+  })
+  return keyed.map((entry) => entry.item)
+}
+
+/** Eventos por fecha: por hora si la tienen, y si no en el orden en que vienen (posición y carga). */
 export function groupEventsByDay(
   items: AgendaItem[],
 ): Map<string, AgendaItem[]> {
@@ -60,6 +106,9 @@ export function groupEventsByDay(
     } else {
       byDay.set(item.day, [item])
     }
+  }
+  for (const [date, list] of byDay) {
+    byDay.set(date, sortEventsByTime(list))
   }
   return byDay
 }
@@ -119,9 +168,39 @@ export function groupNewBySlot(items: AgendaItem[]): AgendaItem[][] {
   return columns
 }
 
-/** Notas del mes, por orden. */
+/**
+ * Notas del mes en el orden del bloque (D-03): primero las que tienen fecha
+ * («desde» y después hora de inicio; sin hora antes que con hora ese día),
+ * después las que no tienen, en el orden de siempre (posición). En cada grupo,
+ * las resueltas y canceladas van al final.
+ */
 export function notesOf(items: AgendaItem[]): AgendaItem[] {
-  return items.filter((item) => item.kind === 'nota')
+  const keyed = items
+    .filter((item) => item.kind === 'nota')
+    .map((item, index) => ({ item, index }))
+  const group = (item: AgendaItem) => (item.remindFrom ? 0 : 1)
+  const closed = (item: AgendaItem) => (item.status === 'pending' ? 0 : 1)
+  keyed.sort((a, b) => {
+    const x = a.item
+    const y = b.item
+    if (group(x) !== group(y)) {
+      return group(x) - group(y)
+    }
+    if (closed(x) !== closed(y)) {
+      return closed(x) - closed(y)
+    }
+    if (x.remindFrom && y.remindFrom) {
+      return (
+        x.remindFrom.localeCompare(y.remindFrom) ||
+        // Sin hora antes que con hora ese día.
+        (x.timeFrom ?? '').localeCompare(y.timeFrom ?? '') ||
+        x.position - y.position ||
+        a.index - b.index
+      )
+    }
+    return x.position - y.position || a.index - b.index
+  })
+  return keyed.map((entry) => entry.item)
 }
 
 /** Resumen de una línea de un evento para el bloquecito de la celda. */

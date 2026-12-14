@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import { makeAgendaItem } from './agendaTestUtils'
 import { AgendaDayDialog } from './AgendaDayDialog'
@@ -15,7 +15,7 @@ vi.mock('../queries', () => {
   })
   return {
     useSaveAgendaItemMutation: mutation,
-    useSetAgendaItemResolvedMutation: mutation,
+    useSetAgendaItemStatusMutation: mutation,
     useDuplicateAgendaItemMutation: mutation,
     useDeleteAgendaItemMutation: mutation,
     useUnshareAgendaItemMutation: mutation,
@@ -49,6 +49,7 @@ describe('AgendaDayDialog', () => {
         timeText: '8:30',
         clientPerson: 'Pérez',
         observation: 'Llevar muestras',
+        status: 'done',
         resolved: true,
       }),
     ])
@@ -61,8 +62,10 @@ describe('AgendaDayDialog', () => {
       'Hora: 8:30',
       'Cliente/Persona: Pérez',
       'Observación: Llevar muestras',
-      'Resuelto',
     ])
+    expect(
+      within(card).getByRole('img', { name: 'Resuelto' }),
+    ).toBeInTheDocument()
     expect(screen.queryByRole('form')).not.toBeInTheDocument()
     expect(screen.queryByText(/Lugar:/)).not.toBeInTheDocument()
   })

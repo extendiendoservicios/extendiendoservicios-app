@@ -4,7 +4,11 @@ import {
   buildAgendaGrid,
   daysWithEvents,
   eventSummary,
+  groupEventsByDay,
   groupNewBySlot,
+  leadingTimeMinutes,
+  notesOf,
+  sortEventsByTime,
   monthStartIso,
 } from './agendaMonth'
 
@@ -28,10 +32,14 @@ function item(overrides: Partial<AgendaItem>): AgendaItem {
     budget: null,
     observation: null,
     body: null,
+    status: 'pending',
     resolved: false,
+    remindFrom: null,
+    remindTo: null,
+    timeFrom: null,
+    timeTo: null,
     borderColor: null,
     fillColor: null,
-    fillBeforeResolved: null,
     clientId: null,
     ownerId: 'u1',
     ownerName: 'Yo',
@@ -126,5 +134,91 @@ describe('grilla del mes de la Agenda', () => {
       'Llevar llaves',
     )
     expect(monthStartIso(2026, 3)).toBe('2026-03-01')
+  })
+})
+
+describe('hora de los eventos (P44, D-05)', () => {
+  it('reconoce una hora al principio del campo', () => {
+    expect(leadingTimeMinutes('9')).toBe(540)
+    expect(leadingTimeMinutes('9:30')).toBe(570)
+    expect(leadingTimeMinutes('09:30 h')).toBe(570)
+    expect(leadingTimeMinutes('9.30')).toBe(570)
+    expect(leadingTimeMinutes(' 14 a 16')).toBe(840)
+  })
+
+  it('no inventa horas', () => {
+    expect(leadingTimeMinutes(null)).toBeNull()
+    expect(leadingTimeMinutes('')).toBeNull()
+    expect(leadingTimeMinutes('a la mañana')).toBeNull()
+    expect(leadingTimeMinutes('2026')).toBeNull()
+    expect(leadingTimeMinutes('25:00')).toBeNull()
+    expect(leadingTimeMinutes('9:75')).toBeNull()
+  })
+
+  it('ordena por hora, deja sin hora después y mantiene el orden de los demás', () => {
+    const events = [
+      item({ id: 'libre1', timeText: 'a la tarde' }),
+      item({ id: 'tarde', timeText: '14:00' }),
+      item({ id: 'vacio' }),
+      item({ id: 'temprano', timeText: '9' }),
+      item({ id: 'igual', timeText: '14' }),
+    ]
+    expect(sortEventsByTime(events).map((event) => event.id)).toEqual([
+      'temprano',
+      'tarde',
+      'igual',
+      'libre1',
+      'vacio',
+    ])
+    // No toca la lista original.
+    expect(events[0]?.id).toBe('libre1')
+  })
+
+  it('cada día queda ordenado en la grilla', () => {
+    const items = [
+      item({ id: 'b', day: '2026-11-13', timeText: '15' }),
+      item({ id: 'a', day: '2026-11-13', timeText: '8:30' }),
+    ]
+    expect(
+      groupEventsByDay(items)
+        .get('2026-11-13')
+        ?.map((event) => event.id),
+    ).toEqual(['a', 'b'])
+    const week = buildAgendaGrid(2026, 11, items).flat()
+    expect(
+      week.find((day) => day.date === '2026-11-13')?.events.map((e) => e.id),
+    ).toEqual(['a', 'b'])
+  })
+})
+
+describe('orden de las notas (P44, D-03)', () => {
+  const note = (overrides: Partial<AgendaItem>) =>
+    item({ kind: 'nota', ...overrides })
+
+  it('con fecha primero (desde, sin hora antes que con hora), después sin fecha por posición; lo cerrado al final de cada grupo', () => {
+    const notes = [
+      note({ id: 'sin2', position: 2 }),
+      note({ id: 'sin1', position: 1 }),
+      note({ id: 'hora', remindFrom: '2026-12-15', timeFrom: '08:00' }),
+      note({ id: 'sinhora', remindFrom: '2026-12-15' }),
+      note({ id: 'antes', remindFrom: '2026-12-10', timeFrom: '18:00' }),
+      note({
+        id: 'cerrada',
+        remindFrom: '2026-12-01',
+        status: 'cancelled',
+        resolved: true,
+      }),
+      note({ id: 'cerradasin', position: 0, status: 'done', resolved: true }),
+      item({ id: 'evento', day: '2026-12-01' }),
+    ]
+    expect(notesOf(notes).map((n) => n.id)).toEqual([
+      'antes',
+      'sinhora',
+      'hora',
+      'cerrada',
+      'sin1',
+      'sin2',
+      'cerradasin',
+    ])
   })
 })

@@ -5,12 +5,18 @@ import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { Textarea } from '@/components/ui/textarea'
+import { SegmentedControl } from '@/components/SegmentedControl'
 import { Stepper } from '@/components/Stepper'
 import { ActionBar } from '@/app/shells/ActionBar'
 import { isApiError } from '@/api/errors'
-import type { SupplyCatalogItem, WithdrawalResult } from '@/api/myStock'
+import type {
+  OpenShortageReport,
+  SupplyCatalogItem,
+  WithdrawalResult,
+} from '@/api/myStock'
 import { useOnlineStatus } from '@/features/employee/useOnlineStatus'
 import { CatalogBrowser } from '../components/CatalogBrowser'
+import { PersonPicker } from '../components/PersonPicker'
 import {
   DestinationPicker,
   type DestinationMode,
@@ -28,9 +34,11 @@ import {
   type Cart,
 } from '../logic'
 import {
+  useOpenShortagesQuery,
   useRegisterWithdrawalMutation,
   useSupplyCatalogQuery,
   useSupplyImageUrls,
+  useWithdrawalPeopleQuery,
   useWithdrawalShiftOptionsQuery,
   useWithdrawalSiteOptionsQuery,
 } from '../queries'
@@ -50,6 +58,12 @@ type Step = 'destino' | 'articulos' | 'revisar' | 'resultado'
  * el empleado (`/app/insumos/retirar`) y el coordinador
  * (`/sup/insumos/retirar`).
  *
+ * El coordinador (P44.4, D-21) elige «¿Para quién?»: para sí o para otra
+ * persona (retiro en nombre de). `?aviso=<id>` (el botón «Entregar» de un aviso
+ * de faltante) entra con la persona que avisó, el artículo (si es del
+ * catálogo) y el turno o la sede ya elegidos; al confirmar, la misma llamada
+ * resuelve el aviso. Si el aviso era de texto libre, elige los artículos.
+ *
  * `?turno=<id>` (el botón «Retirar insumos» del detalle del servicio y de
  * SUP-03) entra con ese turno ya elegido, directo a los artículos. Si el turno
  * no está entre las opciones permitidas, se queda en el primer paso.
@@ -66,11 +80,17 @@ export default function WithdrawPage() {
   const online = useOnlineStatus()
   const [searchParams] = useSearchParams()
   const presetShiftId = searchParams.get('turno')
+  const presetReportId = searchParams.get('aviso')
+  const isCoordinator = base === '/sup'
 
   const catalog = useSupplyCatalogQuery()
   const images = useSupplyImageUrls(catalog.data ?? [])
   const shiftOptions = useWithdrawalShiftOptionsQuery()
   const siteOptions = useWithdrawalSiteOptionsQuery()
+  const openShortages = useOpenShortagesQuery(
+    isCoordinator && presetReportId != null,
+  )
+  const people = useWithdrawalPeopleQuery(isCoordinator)
   const register = useRegisterWithdrawalMutation()
 
   const [step, setStep] = useState<Step>('destino')
@@ -83,6 +103,15 @@ export default function WithdrawPage() {
   const [fieldError, setFieldError] = useState<string | null>(null)
   const [submitError, setSubmitError] = useState<string | null>(null)
   const [result, setResult] = useState<WithdrawalResult | null>(null)
+  // En nombre de otra persona (solo coordinador, D-21).
+  const [forWho, setForWho] = useState<'me' | 'other'>('me')
+  const [personId, setPersonId] = useState<string | null>(null)
+  // Aviso que se entrega: se fija al prefillear y no se suelta (el aviso sale de
+  // la lista abierta apenas se resuelve y no tiene que desaparecer del medio).
+  const [linkedReport, setLinkedReport] = useState<OpenShortageReport | null>(
+    null,
+  )
+  const [reportMissing, setReportMissing] = useState(false)
 
   // Turno preelegido: se resuelve una sola vez, cuando llegan las opciones
   // (patrón «ajustar estado durante el render», igual que EMP-12).
@@ -98,7 +127,60 @@ export default function WithdrawPage() {
     }
   }
 
+  // Aviso preelegido («Entregar»): se resuelve una sola vez, cuando llegan los
+  // avisos, las opciones y el catálogo.
+  const [reportResolved, setReportResolved] = useState(false)
+  if (
+    presetReportId &&
+    isCoordinator &&
+    !reportResolved &&
+    openShortages.data &&
+    shiftOptions.data &&
+    siteOptions.data &&
+    catalog.data
+  ) {
+    setReportResolved(true)
+    const report = openShortages.data.find((r) => r.id === presetReportId)
+    if (!report) {
+      setReportMissing(true)
+    } else {
+      setLinkedReport(report)
+      setForWho('other')
+      setPersonId(report.reportedBy)
+      const supply = report.supplyId
+        ? catalog.data.find((item) => item.id === report.supplyId)
+        : undefined
+      if (supply && isSelectableForWithdrawal(supply)) {
+        setCart(new Map([[supply.id, 1]]))
+      }
+      const shiftOk =
+        report.shiftId != null &&
+        shiftOptions.data.some((o) => o.shiftId === report.shiftId)
+      const siteOk =
+        report.siteId != null &&
+        siteOptions.data.some((o) => o.siteId === report.siteId)
+      if (shiftOk) {
+        setMode('shift')
+        setShiftId(report.shiftId)
+        setStep('articulos')
+      } else if (siteOk) {
+        setMode('site')
+        setSiteId(report.siteId)
+        setSiteNote(
+          `Entrega por aviso de faltante${report.supplyLabel ? `: ${report.supplyLabel}` : ''}`,
+        )
+        setStep('articulos')
+      }
+    }
+  }
+
   const note = mode === 'site' ? siteNote : shiftNote
+  const personName =
+    forWho === 'other'
+      ? (linkedReport && linkedReport.reportedBy === personId
+          ? linkedReport.reportedByName
+          : people.data?.find((p) => p.profileId === personId)?.name) || null
+      : null
   const chosenShift = shiftOptions.data?.find((o) => o.shiftId === shiftId)
   const chosenSite = siteOptions.data?.find((o) => o.siteId === siteId)
   const catalogById = new Map(
@@ -142,6 +224,8 @@ export default function WithdrawPage() {
         shiftId: mode === 'shift' ? shiftId : null,
         siteId: mode === 'site' ? siteId : null,
         note,
+        ...(forWho === 'other' && personId ? { personId } : {}),
+        ...(linkedReport ? { shortageReportId: linkedReport.id } : {}),
       })
       setResult(done)
       setStep('resultado')
@@ -154,7 +238,10 @@ export default function WithdrawPage() {
     }
   }
 
-  const loadingBase = catalog.isLoading || shiftOptions.isLoading
+  const loadingBase =
+    catalog.isLoading ||
+    shiftOptions.isLoading ||
+    (presetReportId != null && isCoordinator && !reportResolved)
   if (loadingBase && step === 'destino') {
     return (
       <p className="p-4 text-center text-[12.5px] text-text-3">Cargando…</p>
@@ -170,6 +257,27 @@ export default function WithdrawPage() {
         ? `Turno: ${formatPlace(chosenShift.clientName, chosenShift.siteName)} · ${formatShiftWhen(chosenShift.shiftDate, chosenShift.startTime)}`
         : ''
 
+  if (reportMissing && step !== 'resultado') {
+    return (
+      <div className="flex flex-1 flex-col gap-4">
+        <Alert variant="warn">
+          <AlertDescription>
+            Otra persona ya resolvió este aviso. Volvé a Insumos para ver los
+            que siguen abiertos.
+          </AlertDescription>
+        </Alert>
+        <ActionBar>
+          <Button
+            size="mobile"
+            onClick={() => void navigate(`${base}/insumos`, { replace: true })}
+          >
+            Volver a Insumos
+          </Button>
+        </ActionBar>
+      </div>
+    )
+  }
+
   return (
     <div className="flex flex-1 flex-col gap-4">
       {!online && step !== 'resultado' && (
@@ -184,6 +292,18 @@ export default function WithdrawPage() {
 
       {step === 'destino' && (
         <>
+          {isCoordinator && (
+            <WhoFor
+              linkedReport={linkedReport}
+              forWho={forWho}
+              onForWhoChange={(next) => {
+                setForWho(next)
+                setFieldError(null)
+              }}
+              personId={personId}
+              onPersonChange={setPersonId}
+            />
+          )}
           <p className="text-[12.5px] text-text-3">
             ¿Para qué turno es el retiro? Si no es para un turno puntual, elegí
             una sede y contanos para qué es.
@@ -218,7 +338,10 @@ export default function WithdrawPage() {
           <ActionBar>
             <Button
               size="mobile"
-              disabled={mode === 'site' ? !siteId : !shiftId}
+              disabled={
+                (mode === 'site' ? !siteId : !shiftId) ||
+                (forWho === 'other' && !personId)
+              }
               onClick={handleContinueFromDestination}
             >
               Continuar
@@ -291,9 +414,23 @@ export default function WithdrawPage() {
               <p className="text-[11px] font-semibold tracking-[0.4px] text-text-3 uppercase">
                 Para
               </p>
+              {personName && (
+                <p className="text-[13px] font-semibold text-text">
+                  Retira: {personName}
+                </p>
+              )}
               <p className="text-[13px] font-semibold text-text">
                 {destinationText}
               </p>
+              {linkedReport && (
+                <p className="text-[12px] text-text-3">
+                  Resuelve el aviso de faltante de{' '}
+                  {linkedReport.supplyLabel ??
+                    linkedReport.description ??
+                    'un insumo'}
+                  .
+                </p>
+              )}
               {mode === 'site' && (
                 <p className="text-[12px] text-text-3">“{siteNote.trim()}”</p>
               )}
@@ -398,6 +535,11 @@ export default function WithdrawPage() {
           </Alert>
           <Card>
             <CardContent className="flex flex-col gap-[6px] py-[13px]">
+              {personName && (
+                <p className="text-[13px] font-semibold text-text">
+                  Retiró: {personName}
+                </p>
+              )}
               <p className="text-[13px] font-semibold text-text">
                 {destinationText}
               </p>
@@ -414,6 +556,11 @@ export default function WithdrawPage() {
               {result.note && (
                 <p className="text-[12px] text-text-3">“{result.note}”</p>
               )}
+              {result.shortageResolutionNote && (
+                <p className="text-[12px] text-text-3">
+                  Aviso resuelto: {result.shortageResolutionNote}
+                </p>
+              )}
             </CardContent>
           </Card>
           <ActionBar>
@@ -427,6 +574,63 @@ export default function WithdrawPage() {
             </Button>
           </ActionBar>
         </>
+      )}
+    </div>
+  )
+}
+
+/**
+ * «¿Para quién?» del coordinador (D-21). Con un aviso («Entregar») la persona
+ * ya está elegida (quien avisó) y no se cambia; sin aviso elige entre «Para
+ * mí» y otra persona.
+ */
+function WhoFor({
+  linkedReport,
+  forWho,
+  onForWhoChange,
+  personId,
+  onPersonChange,
+}: {
+  linkedReport: OpenShortageReport | null
+  forWho: 'me' | 'other'
+  onForWhoChange: (next: 'me' | 'other') => void
+  personId: string | null
+  onPersonChange: (personId: string) => void
+}) {
+  if (linkedReport) {
+    return (
+      <Card>
+        <CardContent className="flex flex-col gap-[4px] py-[13px]">
+          <p className="text-[11px] font-semibold tracking-[0.4px] text-text-3 uppercase">
+            ¿Para quién?
+          </p>
+          <p className="text-[14px] font-semibold text-text">
+            {linkedReport.reportedByName || 'La persona que avisó'}
+          </p>
+          <p className="text-[12px] text-text-3">
+            Es quien avisó el faltante. Al guardar, el aviso queda resuelto.
+          </p>
+        </CardContent>
+      </Card>
+    )
+  }
+  return (
+    <div className="flex flex-col gap-3">
+      <p className="text-[11px] font-semibold tracking-[0.4px] text-text-3 uppercase">
+        ¿Para quién?
+      </p>
+      <SegmentedControl
+        mobile
+        aria-label="¿Para quién?"
+        value={forWho}
+        onValueChange={onForWhoChange}
+        options={[
+          { value: 'me', label: 'Para mí' },
+          { value: 'other', label: 'Otra persona' },
+        ]}
+      />
+      {forWho === 'other' && (
+        <PersonPicker personId={personId} onChange={onPersonChange} />
       )}
     </div>
   )

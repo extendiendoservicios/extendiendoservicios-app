@@ -1,6 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useAuth } from '@/features/auth/AuthProvider'
 import {
   fetchMyShortageReports,
+  fetchOpenShortageReports,
+  fetchWithdrawalPeople,
+  resolveSupplyShortage,
   fetchMyWithdrawals,
   fetchSupplyCatalog,
   fetchWithdrawalShiftOptions,
@@ -30,6 +34,8 @@ export const myStockKeys = {
   siteOptions: () => [...myStockKeys.all, 'siteOptions'] as const,
   withdrawals: () => [...myStockKeys.all, 'withdrawals'] as const,
   shortages: () => [...myStockKeys.all, 'shortages'] as const,
+  openShortages: () => [...myStockKeys.all, 'openShortages'] as const,
+  people: () => [...myStockKeys.all, 'people'] as const,
 }
 
 export function useSupplyCatalogQuery() {
@@ -98,9 +104,19 @@ export function useRegisterWithdrawalMutation() {
       Promise.all([
         queryClient.invalidateQueries({ queryKey: myStockKeys.catalog() }),
         queryClient.invalidateQueries({ queryKey: myStockKeys.withdrawals() }),
+        // Un retiro con `shortageReportId` resuelve el aviso (D-21).
+        queryClient.invalidateQueries({
+          queryKey: myStockKeys.openShortages(),
+        }),
       ]),
+    // Si el aviso ya lo resolvió otra persona, la lista tiene que refrescarse.
     onError: () =>
-      queryClient.invalidateQueries({ queryKey: myStockKeys.catalog() }),
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: myStockKeys.catalog() }),
+        queryClient.invalidateQueries({
+          queryKey: myStockKeys.openShortages(),
+        }),
+      ]),
   })
 }
 
@@ -110,5 +126,45 @@ export function useReportShortageMutation() {
     mutationFn: (input: ShortageInput) => reportSupplyShortage(input),
     onSuccess: () =>
       queryClient.invalidateQueries({ queryKey: myStockKeys.shortages() }),
+  })
+}
+
+/**
+ * Avisos de faltante abiertos de todas las personas (D-19). Solo tiene
+ * sentido para el coordinador: con `enabled` falso no se pide (el empleado no
+ * ve filas por la base).
+ */
+export function useOpenShortagesQuery(enabled = true) {
+  return useQuery({
+    queryKey: myStockKeys.openShortages(),
+    queryFn: fetchOpenShortageReports,
+    enabled,
+  })
+}
+
+/** Personas a las que el coordinador puede cargarles un retiro (D-21). */
+export function useWithdrawalPeopleQuery(enabled = true) {
+  const { userId } = useAuth()
+  return useQuery({
+    queryKey: myStockKeys.people(),
+    queryFn: () => fetchWithdrawalPeople(userId),
+    enabled,
+  })
+}
+
+/** Resuelve un aviso con nota (D-20); relee los avisos abiertos y los retiros. */
+export function useResolveShortageMutation() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (input: { reportId: string; note: string }) =>
+      resolveSupplyShortage(input.reportId, input.note),
+    onSettled: () =>
+      Promise.all([
+        queryClient.invalidateQueries({
+          queryKey: myStockKeys.openShortages(),
+        }),
+        queryClient.invalidateQueries({ queryKey: myStockKeys.shortages() }),
+        queryClient.invalidateQueries({ queryKey: myStockKeys.withdrawals() }),
+      ]),
   })
 }

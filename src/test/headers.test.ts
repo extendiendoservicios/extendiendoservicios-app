@@ -38,6 +38,18 @@ describe('public/_headers', () => {
     for (const host of SUPABASE_HOSTS) expect(sources).toContain(host)
   })
 
+  it('la CSP permite el video de YouTube sin cookies y su miniatura (P44, D-14)', () => {
+    expect(cspDirective('frame-src')).toEqual([
+      'https://www.youtube-nocookie.com',
+    ])
+    expect(cspDirective('img-src')).toContain('https://i.ytimg.com')
+    // Sin aflojar lo demás.
+    expect(cspDirective('default-src')).toEqual(["'self'"])
+    expect(cspDirective('script-src')).toEqual(["'self'"])
+    expect(cspDirective('frame-ancestors')).toEqual(["'none'"])
+    expect(cspDirective('connect-src')).not.toContain('https://i.ytimg.com')
+  })
+
   it('Permissions-Policy habilita cámara y micrófono para el propio sitio', () => {
     const policy = headerValue('Permissions-Policy')
       .split(',')

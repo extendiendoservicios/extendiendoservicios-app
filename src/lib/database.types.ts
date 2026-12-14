@@ -356,10 +356,15 @@ export type Database = {
           place: string | null
           place_name: string | null
           position: number
+          remind_from: string | null
+          remind_to: string | null
           resolved: boolean
           resolved_at: string | null
           slot: number | null
+          status: string
+          time_from: string | null
           time_text: string | null
+          time_to: string | null
           updated_at: string
           updated_by: string | null
           work_type: string | null
@@ -389,10 +394,15 @@ export type Database = {
           place?: string | null
           place_name?: string | null
           position?: number
+          remind_from?: string | null
+          remind_to?: string | null
           resolved?: boolean
           resolved_at?: string | null
           slot?: number | null
+          status?: string
+          time_from?: string | null
           time_text?: string | null
+          time_to?: string | null
           updated_at?: string
           updated_by?: string | null
           work_type?: string | null
@@ -421,10 +431,15 @@ export type Database = {
           place?: string | null
           place_name?: string | null
           position?: number
+          remind_from?: string | null
+          remind_to?: string | null
           resolved?: boolean
           resolved_at?: string | null
           slot?: number | null
+          status?: string
+          time_from?: string | null
           time_text?: string | null
+          time_to?: string | null
           updated_at?: string
           updated_by?: string | null
           work_type?: string | null
@@ -624,6 +639,96 @@ export type Database = {
           },
         ]
       }
+      announcement_images: {
+        Row: {
+          announcement_id: string
+          created_at: string
+          created_by: string | null
+          height: number
+          id: string
+          position: number
+          size_bytes: number
+          storage_path: string
+          thumb_path: string | null
+          width: number
+        }
+        ComputedFields: never
+        Insert: {
+          announcement_id: string
+          created_at?: string
+          created_by?: string | null
+          height: number
+          id?: string
+          position: number
+          size_bytes: number
+          storage_path: string
+          thumb_path?: string | null
+          width: number
+        }
+        Update: {
+          announcement_id?: string
+          created_at?: string
+          created_by?: string | null
+          height?: number
+          id?: string
+          position?: number
+          size_bytes?: number
+          storage_path?: string
+          thumb_path?: string | null
+          width?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "announcement_images_announcement_id_fkey"
+            columns: ["announcement_id"]
+            isOneToOne: false
+            referencedRelation: "announcements"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "announcement_images_announcement_id_fkey"
+            columns: ["announcement_id"]
+            isOneToOne: false
+            referencedRelation: "v_announcement_recipients"
+            referencedColumns: ["announcement_id"]
+          },
+          {
+            foreignKeyName: "announcement_images_announcement_id_fkey"
+            columns: ["announcement_id"]
+            isOneToOne: false
+            referencedRelation: "v_announcements_admin"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "announcement_images_announcement_id_fkey"
+            columns: ["announcement_id"]
+            isOneToOne: false
+            referencedRelation: "v_my_announcements"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "announcement_images_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "announcement_images_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "v_announcement_recipients"
+            referencedColumns: ["profile_id"]
+          },
+          {
+            foreignKeyName: "announcement_images_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "v_supervisor_status"
+            referencedColumns: ["supervisor_id"]
+          },
+        ]
+      }
       announcement_reads: {
         Row: {
           announcement_id: string
@@ -775,6 +880,7 @@ export type Database = {
           title: string
           updated_at: string | null
           updated_by: string | null
+          video_id: string | null
           visible_until: string | null
         }
         ComputedFields: never
@@ -790,6 +896,7 @@ export type Database = {
           title: string
           updated_at?: string | null
           updated_by?: string | null
+          video_id?: string | null
           visible_until?: string | null
         }
         Update: {
@@ -804,6 +911,7 @@ export type Database = {
           title?: string
           updated_at?: string | null
           updated_by?: string | null
+          video_id?: string | null
           visible_until?: string | null
         }
         Relationships: [
@@ -5997,11 +6105,16 @@ export type Database = {
           place: string | null
           place_name: string | null
           position: number | null
+          remind_from: string | null
+          remind_to: string | null
           resolved: boolean | null
           resolved_at: string | null
           shared_with: Json | null
           slot: number | null
+          status: string | null
+          time_from: string | null
           time_text: string | null
+          time_to: string | null
           updated_at: string | null
           updated_by: string | null
           work_type: string | null
@@ -6032,11 +6145,16 @@ export type Database = {
           place?: string | null
           place_name?: string | null
           position?: number | null
+          remind_from?: string | null
+          remind_to?: string | null
           resolved?: boolean | null
           resolved_at?: string | null
           shared_with?: never
           slot?: number | null
+          status?: string | null
+          time_from?: string | null
           time_text?: string | null
+          time_to?: string | null
           updated_at?: string | null
           updated_by?: string | null
           work_type?: string | null
@@ -6066,11 +6184,16 @@ export type Database = {
           place?: string | null
           place_name?: string | null
           position?: number | null
+          remind_from?: string | null
+          remind_to?: string | null
           resolved?: boolean | null
           resolved_at?: string | null
           shared_with?: never
           slot?: number | null
+          status?: string | null
+          time_from?: string | null
           time_text?: string | null
+          time_to?: string | null
           updated_at?: string | null
           updated_by?: string | null
           work_type?: string | null
@@ -6191,11 +6314,13 @@ export type Database = {
           created_by: string | null
           created_by_name: string | null
           id: string | null
+          images: Json | null
           read_count: number | null
           recipient_count: number | null
           status: string | null
           title: string | null
           updated_at: string | null
+          video_id: string | null
           visible_until: string | null
         }
         ComputedFields: never
@@ -6727,8 +6852,10 @@ export type Database = {
           content_updated_at: string | null
           created_at: string | null
           id: string | null
+          images: Json | null
           read_at: string | null
           title: string | null
+          video_id: string | null
           visible_until: string | null
           was_edited: boolean | null
         }
@@ -7212,6 +7339,29 @@ export type Database = {
             referencedColumns: ["profile_id"]
           },
         ]
+      }
+      v_open_shortage_reports: {
+        Row: {
+          client_name: string | null
+          comment: string | null
+          created_at: string | null
+          description: string | null
+          end_time: string | null
+          id: string | null
+          reported_by: string | null
+          reported_by_name: string | null
+          shift_date: string | null
+          shift_id: string | null
+          site_id: string | null
+          site_name: string | null
+          start_time: string | null
+          status: Database["public"]["Enums"]["supply_shortage_status"] | null
+          supply_code: string | null
+          supply_id: string | null
+          supply_label: string | null
+        }
+        ComputedFields: never
+        Relationships: []
       }
       v_people_basic: {
         Row: {
@@ -8505,6 +8655,16 @@ export type Database = {
           },
         ]
       }
+      v_withdrawal_people: {
+        Row: {
+          display_name: string | null
+          employee_number: number | null
+          id: string | null
+          roles: string[] | null
+        }
+        ComputedFields: never
+        Relationships: []
+      }
       v_withdrawal_shift_options: {
         Row: {
           client_id: string | null
@@ -8582,6 +8742,34 @@ export type Database = {
         SetofOptions: {
           from: "*"
           to: "announcement_reads"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      add_announcement_image: {
+        Args: {
+          p_announcement_id: string
+          p_height: number
+          p_size_bytes: number
+          p_storage_path: string
+          p_thumb_path?: string
+          p_width: number
+        }
+        Returns: {
+          announcement_id: string
+          created_at: string
+          created_by: string | null
+          height: number
+          id: string
+          position: number
+          size_bytes: number
+          storage_path: string
+          thumb_path: string | null
+          width: number
+        }
+        SetofOptions: {
+          from: "*"
+          to: "announcement_images"
           isOneToOne: true
           isSetofReturn: false
         }
@@ -8763,6 +8951,7 @@ export type Database = {
           title: string
           updated_at: string | null
           updated_by: string | null
+          video_id: string | null
           visible_until: string | null
         }
         SetofOptions: {
@@ -9042,6 +9231,7 @@ export type Database = {
           p_body: string
           p_recipient_ids?: string[]
           p_title: string
+          p_video_id?: string
           p_visible_until?: string
         }
         Returns: {
@@ -9056,6 +9246,7 @@ export type Database = {
           title: string
           updated_at: string | null
           updated_by: string | null
+          video_id: string | null
           visible_until: string | null
         }
         SetofOptions: {
@@ -9129,10 +9320,15 @@ export type Database = {
           place: string | null
           place_name: string | null
           position: number
+          remind_from: string | null
+          remind_to: string | null
           resolved: boolean
           resolved_at: string | null
           slot: number | null
+          status: string
+          time_from: string | null
           time_text: string | null
+          time_to: string | null
           updated_at: string
           updated_by: string | null
           work_type: string | null
@@ -9256,10 +9452,15 @@ export type Database = {
           place: string | null
           place_name: string | null
           position: number
+          remind_from: string | null
+          remind_to: string | null
           resolved: boolean
           resolved_at: string | null
           slot: number | null
+          status: string
+          time_from: string | null
           time_text: string | null
+          time_to: string | null
           updated_at: string
           updated_by: string | null
           work_type: string | null
@@ -9356,6 +9557,54 @@ export type Database = {
           reason: Database["public"]["Enums"]["geo_unvalidated_reason"]
           status: Database["public"]["Enums"]["geo_status"]
         }[]
+      }
+      get_agenda_month: {
+        Args: { p_month: string }
+        Returns: {
+          address: string | null
+          body: string | null
+          border_color: number | null
+          budget: number | null
+          client_id: string | null
+          client_name: string | null
+          client_person: string | null
+          copied_from: string | null
+          created_at: string | null
+          created_by: string | null
+          day: string | null
+          days_hours: string | null
+          fill_before_resolved: number | null
+          fill_color: number | null
+          id: string | null
+          kind: string | null
+          month: string | null
+          observation: string | null
+          owner_id: string | null
+          owner_name: string | null
+          people: string | null
+          place: string | null
+          place_name: string | null
+          position: number | null
+          remind_from: string | null
+          remind_to: string | null
+          resolved: boolean | null
+          resolved_at: string | null
+          shared_with: Json | null
+          slot: number | null
+          status: string | null
+          time_from: string | null
+          time_text: string | null
+          time_to: string | null
+          updated_at: string | null
+          updated_by: string | null
+          work_type: string | null
+        }[]
+        SetofOptions: {
+          from: "*"
+          to: "v_agenda_items"
+          isOneToOne: false
+          isSetofReturn: true
+        }
       }
       get_attendance_location: {
         Args: { p_record_id: string; p_record_type: string }
@@ -9576,10 +9825,15 @@ export type Database = {
           place: string | null
           place_name: string | null
           position: number
+          remind_from: string | null
+          remind_to: string | null
           resolved: boolean
           resolved_at: string | null
           slot: number | null
+          status: string
+          time_from: string | null
           time_text: string | null
+          time_to: string | null
           updated_at: string
           updated_by: string | null
           work_type: string | null
@@ -9979,6 +10233,7 @@ export type Database = {
           p_note?: string
           p_person_id?: string
           p_shift_id?: string
+          p_shortage_report_id?: string
           p_site_id?: string
         }
         Returns: Json
@@ -10011,6 +10266,27 @@ export type Database = {
       reload_template_shift_tasks: {
         Args: { p_client_id: string; p_site_id?: string }
         Returns: number
+      }
+      remove_announcement_image: {
+        Args: { p_image_id: string }
+        Returns: {
+          announcement_id: string
+          created_at: string
+          created_by: string | null
+          height: number
+          id: string
+          position: number
+          size_bytes: number
+          storage_path: string
+          thumb_path: string | null
+          width: number
+        }
+        SetofOptions: {
+          from: "*"
+          to: "announcement_images"
+          isOneToOne: true
+          isSetofReturn: false
+        }
       }
       remove_assignment: {
         Args: { p_assignment_id: string; p_reason: string }
@@ -10242,10 +10518,15 @@ export type Database = {
           place: string | null
           place_name: string | null
           position: number
+          remind_from: string | null
+          remind_to: string | null
           resolved: boolean
           resolved_at: string | null
           slot: number | null
+          status: string
+          time_from: string | null
           time_text: string | null
+          time_to: string | null
           updated_at: string
           updated_by: string | null
           work_type: string | null
@@ -10457,10 +10738,61 @@ export type Database = {
           place: string | null
           place_name: string | null
           position: number
+          remind_from: string | null
+          remind_to: string | null
           resolved: boolean
           resolved_at: string | null
           slot: number | null
+          status: string
+          time_from: string | null
           time_text: string | null
+          time_to: string | null
+          updated_at: string
+          updated_by: string | null
+          work_type: string | null
+        }
+        SetofOptions: {
+          from: "*"
+          to: "agenda_items"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      set_agenda_item_status: {
+        Args: { p_id: string; p_status: string }
+        Returns: {
+          address: string | null
+          body: string | null
+          border_color: number | null
+          budget: number | null
+          client_id: string | null
+          client_name: string | null
+          client_person: string | null
+          copied_from: string | null
+          created_at: string
+          created_by: string | null
+          day: string | null
+          days_hours: string | null
+          fill_before_resolved: number | null
+          fill_color: number | null
+          id: string
+          kind: string
+          month: string
+          observation: string | null
+          owner_id: string
+          people: string | null
+          place: string | null
+          place_name: string | null
+          position: number
+          remind_from: string | null
+          remind_to: string | null
+          resolved: boolean
+          resolved_at: string | null
+          slot: number | null
+          status: string
+          time_from: string | null
+          time_text: string | null
+          time_to: string | null
           updated_at: string
           updated_by: string | null
           work_type: string | null
@@ -10756,10 +11088,15 @@ export type Database = {
           place: string | null
           place_name: string | null
           position: number
+          remind_from: string | null
+          remind_to: string | null
           resolved: boolean
           resolved_at: string | null
           slot: number | null
+          status: string
+          time_from: string | null
           time_text: string | null
+          time_to: string | null
           updated_at: string
           updated_by: string | null
           work_type: string | null
@@ -10906,10 +11243,15 @@ export type Database = {
           place: string | null
           place_name: string | null
           position: number
+          remind_from: string | null
+          remind_to: string | null
           resolved: boolean
           resolved_at: string | null
           slot: number | null
+          status: string
+          time_from: string | null
           time_text: string | null
+          time_to: string | null
           updated_at: string
           updated_by: string | null
           work_type: string | null
@@ -10928,6 +11270,7 @@ export type Database = {
           p_id: string
           p_recipient_ids?: string[]
           p_title: string
+          p_video_id?: string
           p_visible_until?: string
         }
         Returns: {
@@ -10942,6 +11285,7 @@ export type Database = {
           title: string
           updated_at: string | null
           updated_by: string | null
+          video_id: string | null
           visible_until: string | null
         }
         SetofOptions: {

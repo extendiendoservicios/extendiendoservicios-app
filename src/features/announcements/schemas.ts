@@ -99,9 +99,13 @@ export function createAnnouncementFormSchema(options: SchemaOptions = {}) {
 
 export const announcementFormSchema = createAnnouncementFormSchema()
 
-/** Valores del formulario → entrada de la API. */
+/**
+ * Valores del formulario → entrada de la API. El video (P44) no está en el
+ * esquema: lo decide el campo de enlace y se pasa aparte (`null` = sin video).
+ */
 export function announcementValuesToInput(
   values: AnnouncementFormValues,
+  videoId: string | null = null,
 ): AnnouncementInput {
   return {
     title: values.title.trim(),
@@ -109,5 +113,6 @@ export function announcementValuesToInput(
     audience: values.audience,
     visibleUntil: values.visibleUntil === '' ? null : values.visibleUntil,
     recipientIds: values.audience === 'custom' ? values.recipientIds : [],
+    videoId,
   }
 }

@@ -2,6 +2,7 @@ import { useEffect } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import * as agendaApi from '@/api/agenda'
 import type {
+  AgendaStatus,
   SaveAgendaItemInput,
   SaveAgendaStaffLineInput,
 } from '@/api/agenda'
@@ -15,7 +16,10 @@ import { useAuth } from '@/features/auth/AuthProvider'
  * por separado) y `['agenda', 'employeeColors']`. Desde P40 la pizarra es
  * personal: el contenido depende de la persona, por eso el usuario va en la
  * clave y una sesión nunca reusa lo de otra. La lista de empleados sigue
- * compartida. Las listas se refrescan cada 60 s. Las mutaciones
+ * compartida. Desde P44 el mes se lee con `get_agenda_month` (incluye las notas
+ * cuyo rango de fechas toca el mes); como cualquier cambio invalida todos los
+ * meses (`['agenda', 'items']`), una nota con rango editada o recibida por
+ * Realtime se refresca en cada mes que toca. Las listas se refrescan cada 60 s. Las mutaciones
  * invalidan todos los meses porque mover un evento de día o duplicarlo cambia
  * otro mes.
  */
@@ -152,11 +156,12 @@ export function useUnshareAgendaItemMutation() {
   })
 }
 
-export function useSetAgendaItemResolvedMutation() {
+/** Cambia el estado (pendiente, resuelto, cancelado) con `set_agenda_item_status` (P44, D-07). */
+export function useSetAgendaItemStatusMutation() {
   const invalidate = useInvalidateAgendaItems()
   return useMutation({
-    mutationFn: ({ id, resolved }: { id: string; resolved: boolean }) =>
-      agendaApi.setAgendaItemResolved(id, resolved),
+    mutationFn: ({ id, status }: { id: string; status: AgendaStatus }) =>
+      agendaApi.setAgendaItemStatus(id, status),
     onSuccess: invalidate,
   })
 }

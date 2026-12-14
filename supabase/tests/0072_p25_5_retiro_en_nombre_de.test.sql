@@ -306,8 +306,10 @@ select bag_eq(
   $$values (tests_0072.shid(1)), (tests_0072.shid(2)), (tests_0072.shid(7)), (tests_0072.shid(9))$$,
   'coordinadora: todos los turnos de hoy a +7 (sin cambios)'
 );
-select is(tests_0072.err_hint($$select public.register_withdrawal(jsonb_build_array(tests_0072.l(1)), tests_0072.shid(1), null, null, tests_0072.uid(6))$$),
-  'FORBIDDEN', 'coordinadora en nombre de otro: FORBIDDEN');
+select is(
+  (select public.register_withdrawal(jsonb_build_array(tests_0072.l(1)), tests_0072.shid(1), null, null, tests_0072.uid(6)) -> 'movement' ->> 'person_id'),
+  tests_0072.uid(6)::text,
+  'coordinadora en nombre de otro: anda desde 0099 (P44, D-21), con sus propias opciones');
 select is(tests_0072.err_hint($$select public.register_withdrawal(jsonb_build_array(tests_0072.l(1)), tests_0072.shid(8))$$),
   'SHIFT_NOT_ALLOWED', 'coordinadora, un turno de hace 10 días: SHIFT_NOT_ALLOWED (sin cambios)');
 

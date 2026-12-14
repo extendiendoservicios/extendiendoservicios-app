@@ -3,6 +3,8 @@ import { cn } from 'cn'
 import type { AgendaItem } from '@/api/agenda'
 import { useAuth } from '@/features/auth/AuthProvider'
 import { agendaBlockStyle } from '../agendaColors'
+import { agendaStatusTextClass } from '../agendaStatus'
+import { AgendaStatusIcon } from './AgendaStatus'
 import { sharedIndicatorText } from '../agendaShare'
 import { eventSummary, type AgendaGridWeek } from '../agendaMonth'
 
@@ -32,10 +34,17 @@ function EventBlock({ item }: { item: AgendaItem }) {
   const summary = eventSummary(item)
   return (
     <span
-      className="block truncate rounded-sm border border-border bg-bg px-1.5 py-0.5 text-[11px] leading-snug"
+      className={cn(
+        'block truncate rounded-sm border border-border bg-bg px-1.5 py-0.5 text-[11px] leading-snug',
+        agendaStatusTextClass(item.status),
+      )}
       style={agendaBlockStyle(item.borderColor, item.fillColor)}
       title={shared ? `${summary} (${shared})` : summary}
     >
+      <AgendaStatusIcon
+        status={item.status}
+        className="mr-1 inline size-3 align-[-1px]"
+      />
       {shared && (
         <Users
           aria-label={shared}

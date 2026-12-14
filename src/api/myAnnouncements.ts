@@ -1,4 +1,8 @@
 import { supabase } from '@/lib/supabase'
+import {
+  parseAnnouncementImages,
+  type AnnouncementImage,
+} from './announcements'
 import { fromPostgrestError } from './errors'
 
 /**
@@ -25,6 +29,9 @@ export interface MyAnnouncement {
   /** Cuándo dio "Entendido" (a esta versión del texto); `null` si está pendiente. */
   readAt: string | null
   wasEdited: boolean
+  /** Video de YouTube (id de 11 caracteres) o `null`. */
+  videoId: string | null
+  images: AnnouncementImage[]
 }
 
 /** Código que devuelve `acknowledge_announcement` si el anuncio ya no le corresponde. */
@@ -35,7 +42,7 @@ export async function fetchMyAnnouncements(): Promise<MyAnnouncement[]> {
   const { data, error } = await supabase
     .from('v_my_announcements')
     .select(
-      'id, title, body, audience, visible_until, created_at, content_updated_at, read_at, was_edited',
+      'id, title, body, audience, visible_until, created_at, content_updated_at, read_at, was_edited, video_id, images',
     )
     .order('created_at', { ascending: false })
   if (error) throw fromPostgrestError(error)
@@ -49,6 +56,8 @@ export async function fetchMyAnnouncements(): Promise<MyAnnouncement[]> {
     contentUpdatedAt: row.content_updated_at ?? '',
     readAt: row.read_at ?? null,
     wasEdited: row.was_edited ?? false,
+    videoId: row.video_id ?? null,
+    images: parseAnnouncementImages(row.images),
   }))
 }
 

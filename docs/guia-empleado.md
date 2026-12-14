@@ -260,12 +260,12 @@ Si algo se terminó o no hay en el depósito, avisalo para que la oficina lo rep
 
 ![Avisar que falta un insumo](guias/img/emp-insumos-faltante.png)
 
-El aviso queda **Abierto** hasta que Administración lo resuelve. No es un pedido: es solo para que la oficina se entere.
+El aviso queda **Abierto** hasta que Administración o tu coordinador lo resuelvan. No es un pedido: es solo para que la oficina se entere.
 
 ### Mis retiros y Mis avisos
 
 - **Mis retiros** (últimos 30): cuándo retiraste, para qué turno o sede, qué artículos y cuántos, y tu observación. Si Administración anuló uno, dice **Anulado** y el motivo. Si lo cargó la oficina en tu nombre, dice «Lo cargó la oficina».
-- **Mis avisos** (últimos 30): lo que avisaste, con su estado: **Abierto** o **Resuelto**. Cuando Administración lo resuelve, ves su **Respuesta** (por ejemplo, «Se compró» o «Hay en el depósito»).
+- **Mis avisos** (últimos 30): lo que avisaste, con su estado: **Abierto** o **Resuelto**. Cuando Administración o tu coordinador lo resuelven, ves su **Respuesta** (por ejemplo, «Se compró» o «Hay en el depósito»).
 
 ## Tu perfil
 

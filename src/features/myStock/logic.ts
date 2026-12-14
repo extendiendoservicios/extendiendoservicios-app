@@ -1,5 +1,6 @@
 import type {
   SupplyCatalogItem,
+  WithdrawalPerson,
   WithdrawalShiftOption,
   WithdrawalSiteOption,
 } from '@/api/myStock'
@@ -161,3 +162,41 @@ export const SEARCH_THRESHOLD = 6
 export function stockBasePath(pathname: string): '/app' | '/sup' {
   return pathname === '/sup' || pathname.startsWith('/sup/') ? '/sup' : '/app'
 }
+
+// -------------------------------------------------------------------------
+// Coordinador: avisos abiertos y retiro en nombre de otra persona (P44.4)
+// -------------------------------------------------------------------------
+
+/** Personas que coinciden con el texto del buscador (sin tildes ni mayúsculas). */
+export function filterPeople(
+  people: readonly WithdrawalPerson[],
+  search: string,
+): WithdrawalPerson[] {
+  const needle = normalizeText(search)
+  if (needle === '') return [...people]
+  return people.filter((person) => normalizeText(person.name).includes(needle))
+}
+
+/**
+ * «hace 5 min», «hace 3 h», «hace 2 días»: cuánto pasó desde un instante del
+ * servidor. `now` se inyecta para poder probarlo; es solo un texto, no una
+ * regla de negocio.
+ */
+export function timeAgo(instant: string, now: number = Date.now()): string {
+  const minutes = Math.max(0, Math.floor((now - Date.parse(instant)) / 60000))
+  if (minutes < 1) return 'hace un momento'
+  if (minutes < 60) return `hace ${minutes} min`
+  const hours = Math.floor(minutes / 60)
+  if (hours < 24) return `hace ${hours} h`
+  const days = Math.floor(hours / 24)
+  return days === 1 ? 'hace 1 día' : `hace ${days} días`
+}
+
+/** Notas rápidas para resolver un aviso (D-20). */
+export const RESOLVE_NOTE_SUGGESTIONS = [
+  'Se compró',
+  'Hay en el depósito',
+] as const
+
+/** Tope de la nota de resolución: el mismo que los demás textos libres. */
+export const RESOLVE_NOTE_MAX = 500
