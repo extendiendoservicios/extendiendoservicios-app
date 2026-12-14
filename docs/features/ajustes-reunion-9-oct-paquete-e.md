@@ -66,3 +66,34 @@ Decisión de Mike: los anuncios que publica administración aparecen en la porta
 - **Historial**: en «Más» hay una entrada «Anuncios» (`/app/anuncios` y `/sup/anuncios`) con todos los vigentes: «Leído el dd/mm» o el botón «Entendido».
 - **Consulta**: TanStack Query, clave `['announcements', 'mine']`, `staleTime` de 60 s, refetch al volver a la app. Si falla, no se muestra nada y el resto de la portada no se ve afectado.
 - **Archivos**: `src/features/announcements/mobile/` (`queries.ts`, `AnnouncementCard.tsx`, `AnnouncementsBanner.tsx`, `AnnouncementsHistory.tsx`), `src/pages/app/AnnouncementsPage.tsx`, `src/pages/sup/AnnouncementsPage.tsx`, rutas en `employeeRoutes.tsx` y `supervisorRoutes.tsx`.
+
+## P44.3: imágenes y video de YouTube en los anuncios
+
+Observación OS-04 (decisiones D-10 a D-16 de `modulos/P44_observaciones_14_dic.md`, migración `0099`).
+**Son opcionales** (D-16a): un anuncio sin imágenes ni video se ve y se guarda
+exactamente como antes, sin recuadros vacíos.
+
+- **Formulario** (`AnnouncementForm` y `AnnouncementMediaFields`): «Agregar
+  imágenes (opcional)», hasta 3, JPG, PNG o WebP. Cada una se comprime en el
+  dispositivo a 1280 px con `compressImage` (con miniatura). Un HEIC que el
+  navegador no puede abrir muestra «Esta foto está en formato HEIC. Subila desde
+  el celular o convertila a JPG». «Agregar video de YouTube (opcional)» acepta
+  `youtube.com/watch`, `youtu.be`, `/shorts` y `m.youtube.com`, extrae el id de
+  11 caracteres (`youtube.ts`) y muestra la miniatura de vista previa; otro
+  enlace da «Por ahora solo se aceptan videos de YouTube» y no deja guardar.
+- **Guardado** (`src/api/announcements.ts`): primero se crea o actualiza el
+  anuncio (`update_announcement` reemplaza todo, por eso se manda siempre el
+  `p_video_id` actual), después se quitan las imágenes marcadas
+  (`remove_announcement_image` y borrado de `storage_path` y `thumb_path`) y se
+  suben las nuevas a `announcement-media/{announcement_id}/{nombre}` con
+  `add_announcement_image`. Si falla una imagen, el anuncio queda guardado y se
+  avisa para reintentar desde Editar. Cambiar imágenes o video cuenta como cambio
+  del anuncio: todos vuelven a tocar «Entendido» (D-15, lo hace el servidor).
+- **Lectura** (`AnnouncementMedia`): detalle de administración, tarjeta y
+  historial del celular (empleado y coordinador) y cartel de la portada. Se ven
+  miniaturas con URL firmadas (de `thumb_path`, o de `storage_path` si no hay
+  miniatura); la imagen completa se firma y descarga solo al tocar, en el visor
+  de fotos existente. El video muestra la miniatura de YouTube con «Ver video»;
+  el iframe de `youtube-nocookie.com` (16:9) se monta recién al tocar.
+- **CSP** (`public/_headers`): se suman `frame-src https://www.youtube-nocookie.com`
+  e `img-src https://i.ytimg.com`; lo demás queda igual (`docs/deployment.md`, 10.3).

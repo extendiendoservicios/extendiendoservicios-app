@@ -1,6 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import * as announcementsApi from '@/api/announcements'
-import type { AnnouncementInput, AnnouncementStatus } from '@/api/announcements'
+import type {
+  AnnouncementImage,
+  AnnouncementInput,
+  AnnouncementStatus,
+} from '@/api/announcements'
 
 /**
  * Hooks de «Avisos y anuncios» de administración (AJ2-03). Polling de 60 s en
@@ -92,5 +96,22 @@ export function useArchiveAnnouncementMutation() {
     mutationFn: (id: string) => announcementsApi.archiveAnnouncement(id),
     onSuccess: () =>
       queryClient.invalidateQueries({ queryKey: announcementsKeys.all }),
+  })
+}
+
+const MEDIA_URL_STALE_MS = 5 * 60_000
+
+/**
+ * URL firmadas de las miniaturas de un anuncio (de `thumb_path`, o de
+ * `storage_path` si no hay miniatura). La imagen completa se firma recién al
+ * abrir el visor (D-12). Sin imágenes no hace ninguna llamada.
+ */
+export function useAnnouncementThumbUrls(images: AnnouncementImage[]) {
+  const paths = images.map((image) => image.thumbPath ?? image.storagePath)
+  return useQuery({
+    queryKey: [...announcementsKeys.all, 'thumbs', ...paths],
+    queryFn: () => announcementsApi.signAnnouncementPaths(paths),
+    enabled: paths.length > 0,
+    staleTime: MEDIA_URL_STALE_MS,
   })
 }

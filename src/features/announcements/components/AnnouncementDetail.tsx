@@ -16,6 +16,7 @@ import {
 } from '@/api/announcements'
 import { isApiError } from '@/api/errors'
 import { SimpleConfirmDialog } from '@/features/settings/components/SimpleConfirmDialog'
+import { AnnouncementMedia } from '@/features/announcements/components/AnnouncementMedia'
 import {
   useAnnouncementQuery,
   useAnnouncementRecipientsQuery,
@@ -188,6 +189,11 @@ export function AnnouncementDetail({
           <p className="mt-2 text-[13px] whitespace-pre-line text-text">
             {announcement.body}
           </p>
+          <AnnouncementMedia
+            title={announcement.title}
+            images={announcement.images}
+            videoId={announcement.videoId}
+          />
         </div>
         {announcement.createdByName && (
           <p className="mt-3 text-[11px] text-text-3">
