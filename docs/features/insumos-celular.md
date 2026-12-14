@@ -31,7 +31,7 @@ Las rutas se definen una vez en `src/app/routes/stockMobileRoutes.tsx` y cada v�
 
 - **«Avisos de faltante» (INS-01, solo `/sup/insumos`):** `OpenShortagesSection` lee `v_open_shortage_reports` (todos los
   abiertos, del más nuevo al más viejo) y muestra artículo o texto, quién avisó, el turno (fecha y horario) o la sede, el
-  comentario y hace cuánto. Contador en el encabezado de la sección; estado vacío «No hay avisos de faltante abiertos». La barra
+  comentario y hace cuánto. Contador en el encabezado de la sección (total); se ven los 5 más nuevos y «Ver todos (N)» / «Ver menos» despliega el resto; estado vacío «No hay avisos de faltante abiertos». La barra
   inferior (`MobileShell`) no admite insignias: el contador vive en la sección.
 - **Resolver:** diálogo con nota obligatoria y sugerencias «Se compró» y «Hay en el depósito» (`resolve_supply_shortage`).
 - **Entregar:** abre INS-02 con `?aviso=<id>`. Se prellenan la persona que avisó (fija), el artículo (cantidad 1, si es del

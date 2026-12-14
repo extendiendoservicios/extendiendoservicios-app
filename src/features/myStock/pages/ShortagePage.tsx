@@ -34,7 +34,7 @@ type Kind = 'catalogo' | 'libre'
  * Avisar faltante (P25.4, IS-14, IS-29): se elige un artículo del catálogo
  * **o** se escribe cuál es (si no está cargado): uno de los dos. El turno o la
  * sede y el comentario son opcionales. El aviso queda «Abierto» hasta que la
- * administración lo resuelve; se sigue desde «Mis avisos». Necesita conexión.
+ * administración o un coordinador lo resuelven; se sigue desde «Mis avisos». Necesita conexión.
  */
 export default function ShortagePage() {
   const { pathname } = useLocation()
@@ -105,7 +105,11 @@ export default function ShortagePage() {
           <CircleCheck aria-hidden="true" />
           <AlertDescription>
             Avisaste que falta: {sentLabel}. Queda como «Abierto» hasta que la
-            oficina lo resuelva; lo vas a ver en «Mis avisos».
+            oficina{' '}
+            {base === '/sup'
+              ? 'o un coordinador lo resuelvan'
+              : 'o tu coordinador lo resuelvan'}
+            ; lo vas a ver en «Mis avisos».
           </AlertDescription>
         </Alert>
         <ActionBar>

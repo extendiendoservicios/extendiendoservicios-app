@@ -144,4 +144,35 @@ describe('OpenShortagesSection', () => {
       screen.getByRole('button', { name: 'Resolver Lavandina · 1 L' }),
     ).toBeDisabled()
   })
+
+  it('muestra los 5 más nuevos y «Ver todos (N)» despliega el resto; «Ver menos» vuelve', () => {
+    setup({
+      openShortages: Array.from({ length: 7 }, (_, i) =>
+        makeOpenShortage({
+          id: `r${i + 1}`,
+          supplyLabel: `Artículo ${i + 1}`,
+        }),
+      ),
+    })
+    expect(screen.getByLabelText('7 abiertos')).toBeInTheDocument()
+    expect(screen.getAllByRole('listitem')).toHaveLength(5)
+    expect(screen.queryByText('Artículo 6')).toBeNull()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Ver todos (7)' }))
+    expect(screen.getAllByRole('listitem')).toHaveLength(7)
+    expect(screen.getByText('Artículo 7')).toBeInTheDocument()
+    expect(screen.getByLabelText('7 abiertos')).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Ver menos' }))
+    expect(screen.getAllByRole('listitem')).toHaveLength(5)
+  })
+
+  it('con 5 avisos o menos no hay «Ver todos»', () => {
+    setup({
+      openShortages: Array.from({ length: 5 }, (_, i) =>
+        makeOpenShortage({ id: `r${i + 1}` }),
+      ),
+    })
+    expect(screen.queryByRole('button', { name: /Ver todos/ })).toBeNull()
+  })
 })

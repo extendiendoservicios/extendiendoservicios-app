@@ -316,7 +316,7 @@ Vas a ver el resumen con la fecha y la hora, y lo que retiraste. Tocá **Volver 
 
 ![Avisar que falta un insumo](guias/img/emp-insumos-faltante.png)
 
-El aviso queda **Abierto** hasta que Administración lo resuelve. No es un pedido de compra: es para que la oficina se entere.
+El aviso queda **Abierto** hasta que Administración o un coordinador lo resuelvan. No es un pedido de compra: es para que la oficina se entere.
 
 ### Avisos de faltante de tu equipo
 
@@ -334,7 +334,7 @@ Al tocar **Retirar insumos**, arriba aparece **¿Para quién?**: **Para mí** u 
 ### Mis retiros y Mis avisos
 
 - **Mis retiros** (últimos 30): cuándo retiraste, para qué turno o sede, qué artículos y cuántos. Si Administración anuló uno, dice **Anulado** y el motivo; si lo cargó la oficina en tu nombre, dice «Lo cargó la oficina».
-- **Mis avisos** (últimos 30): tus faltantes con su estado, **Abierto** o **Resuelto**. Al resolverlo, Administración deja una **Respuesta** (por ejemplo, «Se compró»).
+- **Mis avisos** (últimos 30): tus faltantes con su estado, **Abierto** o **Resuelto**. Al resolverlo, Administración o un coordinador deja una **Respuesta** (por ejemplo, «Se compró»).
 
 ## Cerrar la supervisión
 

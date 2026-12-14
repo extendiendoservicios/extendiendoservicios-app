@@ -14,6 +14,9 @@ import { timeAgo } from '../logic'
 import { useOpenShortagesQuery, useResolveShortageMutation } from '../queries'
 import { ResolveShortageDialog } from './ResolveShortageDialog'
 
+/** Cuántos avisos se ven de entrada; el resto se despliega con «Ver todos». */
+const VISIBLE_LIMIT = 5
+
 /** Qué falta: el artículo del catálogo o el texto libre. */
 function reportTitle(report: OpenShortageReport): string {
   return report.supplyLabel ?? report.description ?? 'Insumo sin nombre'
@@ -48,6 +51,7 @@ export function OpenShortagesSection({
   const resolve = useResolveShortageMutation()
   const [resolving, setResolving] = useState<OpenShortageReport | null>(null)
   const [resolveError, setResolveError] = useState<string | null>(null)
+  const [showAll, setShowAll] = useState(false)
 
   async function handleResolve(note: string) {
     if (!resolving) return
@@ -94,7 +98,7 @@ export function OpenShortagesSection({
         />
       ) : (
         <ul className="flex flex-col gap-3" aria-label="Avisos abiertos">
-          {data.map((report) => {
+          {(showAll ? data : data.slice(0, VISIBLE_LIMIT)).map((report) => {
             const place = reportPlace(report)
             return (
               <li key={report.id}>
@@ -156,6 +160,17 @@ export function OpenShortagesSection({
             )
           })}
         </ul>
+      )}
+      {data && data.length > VISIBLE_LIMIT && (
+        <Button
+          variant="ghost"
+          size="md"
+          className="min-h-11"
+          aria-expanded={showAll}
+          onClick={() => setShowAll((v) => !v)}
+        >
+          {showAll ? 'Ver menos' : `Ver todos (${data.length})`}
+        </Button>
       )}
 
       <ResolveShortageDialog
