@@ -23,6 +23,8 @@ function announcement(n: number, over: Partial<MyAnnouncement> = {}) {
     contentUpdatedAt: '2026-10-09T12:00:00Z',
     readAt: null,
     wasEdited: false,
+    videoId: null,
+    images: [],
     ...over,
   } satisfies MyAnnouncement
 }
