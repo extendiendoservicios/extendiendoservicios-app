@@ -1278,3 +1278,53 @@ comment on function public.register_withdrawal(jsonb, uuid, uuid, text, uuid, uu
 
 revoke execute on function public.register_withdrawal(jsonb, uuid, uuid, text, uuid, uuid) from public, anon;
 grant execute on function public.register_withdrawal(jsonb, uuid, uuid, text, uuid, uuid) to authenticated, service_role;
+
+-- ---------------------------------------------------------------------------------------------
+-- Personas a las que el coordinador puede entregar insumos (D-21)
+-- ---------------------------------------------------------------------------------------------
+-- Lista para el selector «en nombre de» del retiro: exactamente las personas que
+-- register_withdrawal acepta como p_person_id (activas, no borradas y con rol employee o
+-- supervisor). El coordinador solo ve en profiles a los empleados de sus turnos (v_people_basic),
+-- por eso la lectura va en una función de definidor que no expone nada más que lo listado.
+create function app.withdrawal_people()
+returns table (
+  id uuid,
+  display_name text,
+  employee_number integer,
+  roles text[]
+)
+language sql
+stable
+security definer
+set search_path = public, app, pg_temp
+as $$
+  select
+    p.id,
+    coalesce(nullif(btrim(coalesce(p.first_name, '') || ' ' || coalesce(p.last_name, '')), ''), 'Sin nombre'),
+    e.employee_number,
+    array_agg(distinct case ur.role when 'supervisor' then 'coordinador' else 'empleado' end
+              order by case ur.role when 'supervisor' then 'coordinador' else 'empleado' end)
+  from public.profiles p
+  join public.user_roles ur on ur.profile_id = p.id and ur.role in ('employee', 'supervisor')
+  left join public.employees e on e.profile_id = p.id
+  where p.is_active and p.deleted_at is null
+    and app.current_uid() is not null
+    and (app.has_role('supervisor') or app.is_admin())
+  group by p.id, p.first_name, p.last_name, e.employee_number
+  order by 2, p.id;
+$$;
+
+comment on function app.withdrawal_people() is
+  'Personas a las que se les puede registrar un retiro en nombre de ellas (0099, D-21): activas, no borradas y con rol empleado o coordinador, igual que la validación de register_withdrawal. Solo coordinador, dueño y administradores; el resto recibe cero filas. Definidor. Interna: la lee v_withdrawal_people.';
+
+revoke execute on function app.withdrawal_people() from public, anon;
+grant execute on function app.withdrawal_people() to authenticated, service_role;
+
+create view public.v_withdrawal_people with (security_invoker = true) as
+select * from app.withdrawal_people();
+
+comment on view public.v_withdrawal_people is
+  'Personas a las que el coordinador (o la administración) puede entregarles insumos (0099, D-21): id, display_name, employee_number (legajo, null si no tiene ficha) y roles (empleado / coordinador). Solo activas con rol empleado o coordinador, las mismas que acepta register_withdrawal como p_person_id. Solo coordinador, dueño y administradores; el resto, cero filas.';
+
+revoke all on public.v_withdrawal_people from public, anon, authenticated;
+grant select on public.v_withdrawal_people to authenticated;

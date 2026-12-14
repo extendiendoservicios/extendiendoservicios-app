@@ -84,7 +84,7 @@ grant execute on function tests_0099c.err_hint(text) to authenticated, anon;
 create table tests_0099c.res (k text primary key, r jsonb);
 grant select, insert on tests_0099c.res to authenticated;
 
-select plan(44);
+select plan(53);
 
 -- Fixtures -------------------------------------------------------------------------------------
 --   usuarios: 01 dueña, 02 admin CON manage_stock, 03 admin SIN la capacidad, 04 coordinador,
@@ -357,6 +357,66 @@ select is(
   (select stock_qty from public.supplies where id = 'f99c0000-0000-0000-0000-0000000000e2'), 1,
   'el stock del detergente bajó 1 desde 2 (el retiro de 50 no descontó nada)'
 );
+
+-- Personas para el retiro en nombre de otra (v_withdrawal_people, D-21) -----------------------
+-- La dueña (01) y las administraciones (02, 03) no son empleadas: no entran. Se suma una persona
+-- inactiva y una dueña que también es empleada (P26).
+
+set local role postgres;
+insert into auth.users (id, email, raw_user_meta_data) values
+  ('f99c0000-0000-0000-0000-000000000008', 'test-db0099c-inactiva@example.com', jsonb_build_object('first_name', 'Ines', 'last_name', 'Inactiva')),
+  ('f99c0000-0000-0000-0000-000000000009', 'test-db0099c-dueno-emp@example.com', jsonb_build_object('first_name', 'Dora', 'last_name', 'Dueña y empleada'));
+insert into public.user_roles (profile_id, role) values
+  ('f99c0000-0000-0000-0000-000000000008', 'employee'),
+  ('f99c0000-0000-0000-0000-000000000009', 'owner'),
+  ('f99c0000-0000-0000-0000-000000000009', 'employee');
+insert into public.employees (profile_id, dni, status) values
+  ('f99c0000-0000-0000-0000-000000000008', '99900308', 'active'),
+  ('f99c0000-0000-0000-0000-000000000009', '99900309', 'active');
+update public.profiles set is_active = false where id = 'f99c0000-0000-0000-0000-000000000008';
+
+select has_view('public', 'v_withdrawal_people', 'existe v_withdrawal_people');
+select ok(
+  not has_table_privilege('anon', 'public.v_withdrawal_people', 'select')
+    and has_table_privilege('authenticated', 'public.v_withdrawal_people', 'select'),
+  'v_withdrawal_people: select solo para authenticated'
+);
+
+select tests_0099c.as_user('test-db0099c-coord@example.com');
+select is(
+  (select array_agg(id::text order by id) from public.v_withdrawal_people where id::text like 'f99c0000-%'),
+  array[
+    'f99c0000-0000-0000-0000-000000000004', 'f99c0000-0000-0000-0000-000000000005',
+    'f99c0000-0000-0000-0000-000000000006', 'f99c0000-0000-0000-0000-000000000007',
+    'f99c0000-0000-0000-0000-000000000009'
+  ],
+  'el coordinador ve empleados y coordinadores activos (también quien es dueña y empleada), de todas las sedes'
+);
+select is(
+  (select count(*)::int from public.v_withdrawal_people where id in (
+    'f99c0000-0000-0000-0000-000000000001', 'f99c0000-0000-0000-0000-000000000002',
+    'f99c0000-0000-0000-0000-000000000003', 'f99c0000-0000-0000-0000-000000000008')),
+  0, 'no ve a la dueña ni a las administraciones sin rol de empleado, ni a la persona inactiva'
+);
+select is(
+  (select roles from public.v_withdrawal_people where id = 'f99c0000-0000-0000-0000-000000000004'),
+  array['coordinador'], 'los roles salen como coordinador'
+);
+select is(
+  (select roles from public.v_withdrawal_people where id = 'f99c0000-0000-0000-0000-000000000005'),
+  array['empleado'], 'los roles salen como empleado'
+);
+select ok(
+  (select employee_number is not null and display_name = 'Ana Empleada'
+   from public.v_withdrawal_people where id = 'f99c0000-0000-0000-0000-000000000005'),
+  'trae el nombre para mostrar y el legajo'
+);
+
+select tests_0099c.as_user('test-db0099c-admin-sin@example.com');
+select is((select count(*)::int from public.v_withdrawal_people where id::text like 'f99c0000-%'), 5, 'la administración también la lee');
+
+select tests_0099c.as_user('test-db0099c-emp-a@example.com');
+select is((select count(*)::int from public.v_withdrawal_people), 0, 'el empleado no ve a nadie');
 
 select * from finish();
 

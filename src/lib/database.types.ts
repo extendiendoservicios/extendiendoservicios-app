@@ -8655,6 +8655,16 @@ export type Database = {
           },
         ]
       }
+      v_withdrawal_people: {
+        Row: {
+          display_name: string | null
+          employee_number: number | null
+          id: string | null
+          roles: string[] | null
+        }
+        ComputedFields: never
+        Relationships: []
+      }
       v_withdrawal_shift_options: {
         Row: {
           client_id: string | null
