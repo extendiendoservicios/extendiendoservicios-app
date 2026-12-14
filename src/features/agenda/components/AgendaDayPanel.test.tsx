@@ -20,7 +20,7 @@ vi.mock('../queries', () => {
   return {
     useAgendaItemsQuery: itemsQuery,
     useSaveAgendaItemMutation: mutation,
-    useSetAgendaItemResolvedMutation: mutation,
+    useSetAgendaItemStatusMutation: mutation,
     useDuplicateAgendaItemMutation: mutation,
     useDeleteAgendaItemMutation: mutation,
     useUnshareAgendaItemMutation: mutation,

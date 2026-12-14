@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { validateNoteWhen } from './agendaNotes'
 import {
   AGENDA_TEXT_MAX_LENGTH,
   type AgendaFields,
@@ -17,10 +18,40 @@ const optionalText = z
   .max(AGENDA_TEXT_MAX_LENGTH, `Máximo ${AGENDA_TEXT_MAX_LENGTH} caracteres.`)
 
 const colorIndex = z.number().int().min(0).max(19).nullable()
-/** El relleno también admite el 20 (verde «resuelto», lo pone el servidor). */
-const fillIndex = z.number().int().min(0).max(20).nullable()
+/** Desde P44 el relleno también es de 0 a 19: ya no existe el verde «resuelto». */
+const fillIndex = colorIndex
 
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Elegí el día.')
+
+const optionalIsoDate = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/, 'Elegí una fecha válida.')
+  .nullable()
+const optionalTime = z
+  .string()
+  .regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Elegí una hora válida.')
+  .nullable()
+
+/**
+ * Fechas y horario de una nota (P44, D-01 y D-04), como el servidor
+ * (`INVALID_DATE_RANGE`, `INVALID_TIME_RANGE`): «hasta» no puede ser anterior a
+ * «desde» y exige «desde»; la hora «a» exige la «de» y es posterior.
+ */
+export const agendaNoteWhenSchema = z
+  .object({
+    remindFrom: optionalIsoDate,
+    remindTo: optionalIsoDate,
+    timeFrom: optionalTime,
+    timeTo: optionalTime,
+  })
+  .superRefine((value, context) => {
+    const message = validateNoteWhen(value)
+    if (message) {
+      context.addIssue({ code: 'custom', message })
+    }
+  })
+
+export type AgendaNoteWhenValues = z.infer<typeof agendaNoteWhenSchema>
 
 export const agendaEventSchema = z
   .object({

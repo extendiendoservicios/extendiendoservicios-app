@@ -42,7 +42,7 @@ vi.mock('../queries', () => {
     }),
     useDeleteAgendaItemMutation: () => ({ mutate: remove, isPending: false }),
     useSaveAgendaItemMutation: mutation,
-    useSetAgendaItemResolvedMutation: mutation,
+    useSetAgendaItemStatusMutation: mutation,
     useDuplicateAgendaItemMutation: mutation,
   }
 })

@@ -15,14 +15,15 @@ import { fromPostgrestError } from './errors'
  * Códigos de error (`hint`): `FORBIDDEN`, `AGENDA_ITEM_NOT_FOUND`,
  * `AGENDA_SHARE_INVALID_RECIPIENT`,
  * `INVALID_AGENDA_KIND`, `INVALID_COLOR`, `INVALID_BUDGET`, `INVALID_DATE`,
- * `INVALID_SLOT`, `EMPTY_AGENDA_ITEM`, `INVALID_AGENDA_TEXT` (más de 1000
+ * `INVALID_SLOT`, `INVALID_DATE_RANGE` y `INVALID_TIME_RANGE` (fechas u horario
+ * de una nota, P44), `INVALID_STATUS`, `EMPTY_AGENDA_ITEM`, `INVALID_AGENDA_TEXT` (más de 1000
  * caracteres), `CLIENT_NOT_FOUND` y `EMPLOYEE_NOT_FOUND`.
  */
 
 export type AgendaKind = 'evento' | 'nuevo' | 'nota'
 
-/** Índice 20 del relleno: el verde «resuelto» de la plataforma (AG-12). */
-export const AGENDA_RESOLVED_FILL = 20
+/** Estado de un elemento (P44, D-07): pendiente, resuelto (tilde) o cancelado (cruz). */
+export type AgendaStatus = 'pending' | 'done' | 'cancelled'
 
 /** Tope del texto de una nota (AG-10, el servidor también lo exige). */
 export const AGENDA_TEXT_MAX_LENGTH = 1000
@@ -62,13 +63,22 @@ export interface AgendaItem {
   observation: string | null
   // nota
   body: string | null
+  /** Estado (P44, D-07). `resolved` queda como derivado: `status !== 'pending'`. */
+  status: AgendaStatus
   resolved: boolean
+  // nota con fechas y horario (P44, D-01)
+  /** «Recordar desde» (`YYYY-MM-DD`) o `null`. */
+  remindFrom: string | null
+  /** «Hasta» (`YYYY-MM-DD`) o `null`. */
+  remindTo: string | null
+  /** Horario «de» (`HH:MM`) o `null`. */
+  timeFrom: string | null
+  /** Horario «a» (`HH:MM`) o `null`. */
+  timeTo: string | null
   /** Borde: 0–19 o `null`. */
   borderColor: number | null
-  /** Relleno: 0–19, 20 (verde resuelto) o `null`. */
+  /** Relleno: 0–19 o `null`. */
   fillColor: number | null
-  /** Relleno que tenía antes de marcarlo resuelto (la RPC lo guarda). */
-  fillBeforeResolved: number | null
   /** Cliente creado desde el bloque (solo nuevos). */
   clientId: string | null
   /** Autor del elemento (P40). `null` en lo que devuelven las RPC de escritura. */
@@ -95,6 +105,41 @@ export function parseSharedWith(value: unknown): AgendaSharedPerson[] {
   return result
 }
 
+/** `HH:MM:SS` del servidor a `HH:MM`. */
+function shortTime(value: string | null | undefined): string | null {
+  return value ? value.slice(0, 5) : null
+}
+
+function normalizeStatus(
+  status: string | null | undefined,
+  resolved: boolean | null | undefined,
+): AgendaStatus {
+  if (status === 'done' || status === 'cancelled' || status === 'pending') {
+    return status
+  }
+  return resolved ? 'done' : 'pending'
+}
+
+/** Estado, fechas y horario de una fila (tabla, vista o `get_agenda_month`). */
+function statusAndDates(row: {
+  status?: string | null
+  resolved?: boolean | null
+  remind_from?: string | null
+  remind_to?: string | null
+  time_from?: string | null
+  time_to?: string | null
+}) {
+  const status = normalizeStatus(row.status, row.resolved)
+  return {
+    status,
+    resolved: status !== 'pending',
+    remindFrom: row.remind_from ?? null,
+    remindTo: row.remind_to ?? null,
+    timeFrom: shortTime(row.time_from),
+    timeTo: shortTime(row.time_to),
+  }
+}
+
 /** Fila de la vista `v_agenda_items`: todas las columnas salen nulables en los tipos. */
 export function mapAgendaViewRow(row: AgendaViewRow): AgendaItem {
   return {
@@ -116,10 +161,9 @@ export function mapAgendaViewRow(row: AgendaViewRow): AgendaItem {
     budget: row.budget == null ? null : Number(row.budget),
     observation: row.observation,
     body: row.body,
-    resolved: row.resolved ?? false,
+    ...statusAndDates(row),
     borderColor: row.border_color,
     fillColor: row.fill_color,
-    fillBeforeResolved: row.fill_before_resolved,
     clientId: row.client_id,
     ownerId: row.owner_id,
     ownerName: row.owner_name,
@@ -147,10 +191,9 @@ function mapAgendaItem(row: AgendaItemRow): AgendaItem {
     budget: row.budget == null ? null : Number(row.budget),
     observation: row.observation,
     body: row.body,
-    resolved: row.resolved,
+    ...statusAndDates(row),
     borderColor: row.border_color,
     fillColor: row.fill_color,
-    fillBeforeResolved: row.fill_before_resolved,
     clientId: row.client_id,
     ownerId: row.owner_id,
     ownerName: null,
@@ -158,19 +201,26 @@ function mapAgendaItem(row: AgendaItemRow): AgendaItem {
   }
 }
 
-/** Elementos de un mes (`YYYY-MM-01`) propios y compartidos conmigo (P40). */
+/**
+ * Elementos de un mes (`YYYY-MM-01`) propios y compartidos conmigo (P40), con
+ * `get_agenda_month` (P44, D-02): incluye las notas cuyo rango de fechas toca
+ * el mes. El servidor no garantiza el orden: lo arma el front (`agendaMonth`).
+ */
 export async function fetchAgendaItems(month: string): Promise<AgendaItem[]> {
-  const { data, error } = await supabase
-    .from('v_agenda_items')
-    .select('*')
-    .eq('month', month)
-    .order('day', { ascending: true, nullsFirst: true })
-    .order('position', { ascending: true })
-    .order('created_at', { ascending: true })
+  const { data, error } = await supabase.rpc('get_agenda_month', {
+    p_month: month,
+  })
   if (error) {
     throw fromPostgrestError(error)
   }
-  return (data ?? []).map(mapAgendaViewRow)
+  // El RPC no garantiza orden: se conserva el de siempre (día, posición, carga).
+  const rows = [...(data ?? [])].sort(
+    (x, y) =>
+      (x.day ?? '').localeCompare(y.day ?? '') ||
+      (x.position ?? 0) - (y.position ?? 0) ||
+      (x.created_at ?? '').localeCompare(y.created_at ?? ''),
+  )
+  return rows.map(mapAgendaViewRow)
 }
 
 export interface AgendaEmployeeColor {
@@ -214,6 +264,11 @@ export interface AgendaFields {
   /** Importe en pesos o `null`. */
   budget?: number | null
   body?: string | null
+  // Solo notas (P44, D-01): fechas `YYYY-MM-DD` y horario `HH:MM`, opcionales.
+  remindFrom?: string | null
+  remindTo?: string | null
+  timeFrom?: string | null
+  timeTo?: string | null
 }
 
 export interface SaveAgendaItemInput {
@@ -249,6 +304,10 @@ export function toServerFields(fields: AgendaFields): Record<string, unknown> {
     ['daysHours', 'days_hours'],
     ['budget', 'budget'],
     ['body', 'body'],
+    ['remindFrom', 'remind_from'],
+    ['remindTo', 'remind_to'],
+    ['timeFrom', 'time_from'],
+    ['timeTo', 'time_to'],
   ]
   for (const [key, serverKey] of map) {
     const value = fields[key]
@@ -293,14 +352,14 @@ export async function deleteAgendaItem(id: string): Promise<void> {
   }
 }
 
-/** Tilda o destilda «Resuelto» (el servidor pone o devuelve el verde). */
-export async function setAgendaItemResolved(
+/** Cambia el estado: pendiente, resuelto o cancelado (P44, D-07). No toca los colores. */
+export async function setAgendaItemStatus(
   id: string,
-  resolved: boolean,
+  status: AgendaStatus,
 ): Promise<AgendaItem> {
-  const { data, error } = await supabase.rpc('set_agenda_item_resolved', {
+  const { data, error } = await supabase.rpc('set_agenda_item_status', {
     p_id: id,
-    p_resolved: resolved,
+    p_status: status,
   })
   if (error) {
     throw fromPostgrestError(error)

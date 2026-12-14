@@ -1,7 +1,6 @@
 import { useState } from 'react'
 import {
   CalendarPlus,
-  CircleCheck,
   MoreVertical,
   Palette,
   Pencil,
@@ -27,7 +26,9 @@ import {
 import { isApiError } from '@/api/errors'
 import type { AgendaItem } from '@/api/agenda'
 import { useAuth } from '@/features/auth/AuthProvider'
+import { cn } from 'cn'
 import { agendaBlockStyle } from '../agendaColors'
+import { agendaStatusTextClass } from '../agendaStatus'
 import { isAgendaAuthor } from '../agendaShare'
 import { useSaveAgendaItemMutation } from '../queries'
 import { eventItemToValues, eventValuesToFields } from '../schemas'
@@ -37,6 +38,7 @@ import {
   useAgendaItemActions,
   useAgendaRemoveLabel,
 } from './AgendaItemActions'
+import { AgendaStatusIcon, AgendaStatusSubmenu } from './AgendaStatus'
 import { AgendaShareDialog } from './AgendaShareDialog'
 import { AgendaSharedIndicator } from './AgendaSharedIndicator'
 
@@ -55,7 +57,7 @@ export function eventReadRows(item: AgendaItem): [string, string][] {
 
 /**
  * Un evento del día en modo lectura (AG-30): bloque con su borde y relleno, los
- * datos como texto y un menú ⋮ con Editar, Resuelto, Colores, Duplicar y
+ * datos como texto y un menú ⋮ con Editar, Estado, Colores, Duplicar y
  * Eliminar.
  */
 function AgendaEventReadCard({
@@ -71,7 +73,7 @@ function AgendaEventReadCard({
   const { userId } = useAuth()
   const isAuthor = isAgendaAuthor(item, userId)
   const removeLabel = useAgendaRemoveLabel(item)
-  const { toggleResolved, duplicate } = useAgendaItemActions(item)
+  const { duplicate } = useAgendaItemActions(item)
   const save = useSaveAgendaItemMutation()
   const rows = eventReadRows(item)
 
@@ -126,10 +128,7 @@ function AgendaEventReadCard({
               <Pencil />
               Editar
             </DropdownMenuItem>
-            <DropdownMenuItem onSelect={toggleResolved}>
-              <CircleCheck />
-              {item.resolved ? 'Quitar resuelto' : 'Marcar como resuelto'}
-            </DropdownMenuItem>
+            <AgendaStatusSubmenu item={item} />
             <DropdownMenuItem onSelect={() => setColorOpen(true)}>
               <Palette />
               Colores…
@@ -153,20 +152,26 @@ function AgendaEventReadCard({
           </DropdownMenuContent>
         </DropdownMenu>
       </div>
-      <div className="flex flex-col gap-0.5">
-        {rows.length === 0 && <p className="text-text-3">Evento sin datos.</p>}
-        {rows.map(([label, value]) => (
-          <p key={label}>
-            <span className="font-semibold">{label}:</span> {value}
-          </p>
-        ))}
-        <AgendaSharedIndicator item={item} />
-        {item.resolved && (
-          <p className="mt-0.5 flex items-center gap-1 text-[12px] font-semibold text-success-800">
-            <CircleCheck aria-hidden="true" className="size-3.5" />
-            Resuelto
-          </p>
-        )}
+      <div className="flex items-start gap-1.5">
+        <AgendaStatusIcon status={item.status} className="mt-0.5" />
+        <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+          <div
+            className={cn(
+              'flex flex-col gap-0.5',
+              agendaStatusTextClass(item.status),
+            )}
+          >
+            {rows.length === 0 && (
+              <p className="text-text-3">Evento sin datos.</p>
+            )}
+            {rows.map(([label, value]) => (
+              <p key={label}>
+                <span className="font-semibold">{label}:</span> {value}
+              </p>
+            ))}
+          </div>
+          <AgendaSharedIndicator item={item} />
+        </div>
       </div>
       <AgendaColorDialog
         open={colorOpen}

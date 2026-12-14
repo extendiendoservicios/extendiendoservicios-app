@@ -14,11 +14,7 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from '@/components/ui/popover'
-import {
-  AGENDA_COLORS,
-  RESOLVED_FILL_INDEX,
-  agendaBlockStyle,
-} from '../agendaColors'
+import { AGENDA_COLORS, agendaBlockStyle } from '../agendaColors'
 import { AgendaIconButton } from './AgendaIconButton'
 
 export interface AgendaColorValue {
@@ -128,7 +124,7 @@ function SwatchGroup({ id, title, value, onChange }: SwatchGroupProps) {
   )
 }
 
-/** Los dos grupos, «Borde» y «Relleno», con el aviso de «resuelto». */
+/** Los dos grupos, «Borde» y «Relleno». */
 function AgendaColorPanel({
   value,
   onChange,
@@ -137,7 +133,6 @@ function AgendaColorPanel({
   onChange: (value: AgendaColorValue) => void
 }) {
   const id = useId()
-  const resolved = value.fill === RESOLVED_FILL_INDEX
   return (
     <>
       <SwatchGroup
@@ -149,15 +144,9 @@ function AgendaColorPanel({
       <SwatchGroup
         id={`${id}-fill`}
         title="Relleno"
-        value={resolved ? null : value.fill}
+        value={value.fill}
         onChange={(fill) => onChange({ ...value, fill })}
       />
-      {resolved && (
-        <p className="text-[11px] text-text-3">
-          Ahora está en verde porque está resuelto. Si elegís un relleno, lo
-          reemplaza.
-        </p>
-      )}
     </>
   )
 }
