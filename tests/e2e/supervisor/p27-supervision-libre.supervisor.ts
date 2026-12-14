@@ -127,7 +127,8 @@ test(
         await page.getByRole('link', { name: 'Cerrar supervisión' }).click()
         await expect(page.getByText('Te falta calificar a:')).toHaveCount(0)
         await page.getByRole('button', { name: 'Cerrar supervisión' }).click()
-        await expect(page).toHaveURL(/\/sup$/)
+        // El cierre/finalización pasa por una RPC que, con App_dev cargada, pasó los 10 s por omisión en CI.
+        await expect(page).toHaveURL(/\/sup$/, { timeout: 30_000 })
         const { data } = await sc.db
           .from('supervisions')
           .select('status')

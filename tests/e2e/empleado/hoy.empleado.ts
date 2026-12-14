@@ -46,7 +46,7 @@ test(
 )
 
 test(
-  'Hoy ordena el servicio destacado, el otro servicio de hoy y los próximos 7 días',
+  'Hoy ordena el servicio destacado, el otro servicio de hoy y mañana, con el enlace a Próximos días',
   cubre('RB-E02', 'P-093'),
   async ({ page }) => {
     const sc = new Scenario()
@@ -104,13 +104,24 @@ test(
       await page.goto('/app')
       await expect(page.getByText(sedeA.name)).toBeVisible()
       await expect(page.getByText(sedeB.name)).toBeVisible()
-      await expect(page.getByText('Próximos días')).toBeVisible()
+      // P32 D-08: «Hoy» muestra solo mañana y un enlace a «Próximos días»; el resto de la
+      // semana (a 7 y a 8 días) ya no se lista acá, vive en el minicalendario.
+      await expect(
+        page.getByText('Mañana', { exact: true }),
+        'la sección de mañana',
+      ).toBeVisible()
       await expect(page.getByText(sedeManana.name)).toBeVisible()
-      await expect(page.getByText(sedeSiete.name)).toBeVisible()
+      await expect(
+        page.getByText(sedeSiete.name),
+        'a 7 días ya no se lista en Hoy (P32 D-08)',
+      ).toHaveCount(0)
       await expect(
         page.getByText(sedeOcho.name),
-        'a ocho días ya no entra en Hoy (P-093)',
+        'a 8 días tampoco (P-093, P32 D-08)',
       ).toHaveCount(0)
+      await expect(
+        page.getByRole('link', { name: 'Ver próximos días' }),
+      ).toHaveAttribute('href', '/app/proximos')
 
       const y = async (nombre: string) =>
         (await page.getByText(nombre).boundingBox())!.y
@@ -121,13 +132,18 @@ test(
         await y(sedeB.name),
         'hoy antes que los próximos días',
       ).toBeLessThan(await y(sedeManana.name))
-      expect(await y(sedeManana.name)).toBeLessThan(await y(sedeSiete.name))
 
       // La tarjeta destacada lleva el estado propio y el horario del turno.
       const destacada = page.getByRole('link').filter({ hasText: sedeA.name })
       await expect(destacada).toContainText('Esperado')
       await expect(destacada).toContainText('08:00–12:00')
       await expectNoHorizontalScroll(page)
+
+      // El enlace lleva al minicalendario de próximos días.
+      await page.getByRole('link', { name: 'Ver próximos días' }).click()
+      await expect(page).toHaveURL(/\/app\/proximos$/)
+      await page.goBack()
+      await expect(destacada).toBeVisible()
 
       // Cada servicio lleva a su detalle.
       await destacada.click()

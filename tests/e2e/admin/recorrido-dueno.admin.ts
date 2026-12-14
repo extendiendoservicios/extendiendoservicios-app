@@ -69,7 +69,8 @@ test(
           'Editar roles y capacidades',
         )
         await expect(page.getByRole('switch').first()).toBeVisible()
-        await expect(page.getByRole('switch')).toHaveCount(7)
+        // Las ocho capacidades: las siete de F7 y «Gestionar stock» (módulo E, P25).
+        await expect(page.getByRole('switch')).toHaveCount(8)
 
         const asistencia = page.getByRole('switch', {
           name: /Registrar asistencia por otros/i,

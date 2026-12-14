@@ -7,7 +7,7 @@ import { readId, storageStatePath } from '../fixtures/sessions.ts'
 import { cubre } from '../fixtures/trace.ts'
 import { expectNoHorizontalScroll } from '../fixtures/ui.ts'
 import { elegirFecha, partesDe } from './helpers/fechas.ts'
-import { cargarJornada, cargarSupervision } from './helpers/historial.ts'
+import { cargarJornada } from './helpers/historial.ts'
 import {
   agregarFilasDeRelleno,
   expectColumnasCortasEnUnRenglon,
@@ -203,7 +203,7 @@ for (const quien of ['owner', 'admin'] as const) {
               ),
             ).toBeVisible()
 
-            // Medidas de la hoja A4 (P19.12a): 210 mm, alto múltiplo de 297 mm, firmas enteras
+            // Medidas de la hoja A4 horizontal (P19.12a, OD-18): 297 mm, alto múltiplo de 210 mm, firmas enteras
             // dentro de una página y columnas cortas de un solo renglón.
             await expect(page.getByTestId('print-sheet')).toBeVisible()
             const medida = await medirHoja(page)
@@ -255,8 +255,10 @@ for (const quien of ['owner', 'admin'] as const) {
 test.describe('Supervisor con doble rol en la ficha', () => {
   test.use({ storageState: storageStatePath('admin') })
 
+  // P24.4 (CJ-14, CJ-34): la tabla lista solo los turnos como empleado (ya no hay columna «Tipo»);
+  // las horas como coordinador son las de la jornada y la hoja lleva una sección por rol.
   test(
-    'muestra la columna «Tipo» con servicios y supervisiones, y las horas de las dos suman al total y a la hoja',
+    'la tabla lista solo los servicios; el total y la hoja suman las horas de la jornada como coordinador',
     cubre('RB-A06', 'RB-S01', 'P-102', 'CB-13'),
     async ({ page }) => {
       test.setTimeout(180_000)
@@ -267,8 +269,7 @@ test.describe('Supervisor con doble rol en la ficha', () => {
       try {
         const cliente = await sc.client('ficha-dual')
         const sedeServicio = await sc.site(cliente.id, 'ficha-dual-servicio')
-        const sedeSupervision = await sc.site(cliente.id, 'ficha-dual-sup')
-        // Ayer trabaja como empleado 3 h; anteayer supervisa 2 h (de 09:00 a 11:00).
+        // Ayer trabaja como empleado 3 h; anteayer cumple una jornada de coordinador de 2 h.
         await cargarJornada(sc, {
           cliente,
           sede: sedeServicio,
@@ -278,14 +279,9 @@ test.describe('Supervisor con doble rol en la ficha', () => {
           entrada: '08:00',
           salida: '11:00',
         })
-        await cargarSupervision(sc, {
-          cliente,
-          sede: sedeSupervision,
-          fecha: anteayer,
-          franja: FRANJA,
-          quien: 'dual',
-          entrada: '09:00',
-          salida: '11:00',
+        await sc.jornadaDirecta('dual', anteayer, {
+          desde: '09:00',
+          hasta: '11:00',
         })
 
         await page.goto(`/admin/empleados/${readId('dual')}`)
@@ -293,37 +289,43 @@ test.describe('Supervisor con doble rol en la ficha', () => {
         const tabla = page.getByRole('table', {
           name: 'Historial de asistencia',
         })
-        await expect(
-          tabla.getByRole('columnheader', { name: 'Tipo' }),
-        ).toBeVisible()
         const servicio = tabla
           .getByRole('row')
           .filter({ hasText: sedeServicio.name })
-        await expect(servicio).toContainText('Servicio')
         await expect(servicio).toContainText('3 h')
-        const supervision = tabla
-          .getByRole('row')
-          .filter({ hasText: sedeSupervision.name })
-        await expect(supervision).toContainText('Supervisión')
-        await expect(supervision).toContainText('2 h')
-        // 3 h de servicio + 2 h de supervisión.
         await expect(
-          page.getByLabel('Total de horas del período'),
-        ).toContainText('5 h')
+          tabla.getByRole('columnheader', { name: 'Tipo' }),
+        ).toHaveCount(0)
+        // 3 h de servicio + 2 h de jornada, con el desglose por rol.
+        const total = page.getByLabel('Total de horas del período')
+        await expect(total).toContainText('5 h')
+        await expect(total).toContainText('Como empleado 3 h')
+        await expect(total).toContainText('Como coordinador (jornadas) 2 h')
 
         await page.getByRole('button', { name: 'Descargar detalle' }).click()
         const hoja = page.getByRole('dialog', {
-          name: new RegExp(`^Detalle de asistencia - ${nombreDe('dual')} - `),
+          // Con las dos secciones el título es «Detalle de asistencia y jornadas».
+          name: new RegExp(
+            `^Detalle de asistencia y jornadas - ${nombreDe('dual')} - `,
+          ),
         })
         await expect(hoja).toBeVisible()
         await expect(
-          hoja.getByRole('columnheader', { name: 'Tipo' }),
+          hoja.getByRole('heading', { name: 'Turnos como empleado' }),
         ).toBeVisible()
         await expect(
-          hoja.getByRole('row').filter({ hasText: 'Supervisión' }),
-        ).toHaveCount(1)
+          hoja.getByRole('heading', { name: 'Jornadas como coordinador' }),
+        ).toBeVisible()
         await expect(
-          hoja.getByRole('row', { name: /Total del período/ }),
+          hoja.getByRole('row', { name: /Total como empleado/ }),
+        ).toContainText('3 h')
+        await expect(
+          hoja.getByRole('row', { name: /Total como coordinador/ }),
+        ).toContainText('2 h')
+        await expect(
+          hoja.getByRole('paragraph').filter({
+            hasText: /^Total general \(empleado y coordinador\)/,
+          }),
         ).toContainText('5 h')
         await expect(
           hoja.getByText(/^(Empleado y coordinador|Coordinador y empleado)$/),
@@ -380,7 +382,7 @@ test.describe('Asistencia de la ficha en el celular (390 px)', () => {
         await expect(
           hoja.getByRole('row', { name: /Total del período/ }),
         ).toContainText('2 h 15 min')
-        // La hoja sigue siendo A4 (210 mm) pero se achica para entrar entera en los 390 px, sin
+        // La hoja sigue siendo A4 horizontal (297 mm) pero se achica para entrar entera en los 390 px, sin
         // scroll horizontal (P19.12a).
         await expect(page.getByTestId('print-sheet')).toBeVisible()
         await expect
@@ -444,7 +446,7 @@ test.describe('Licencias en el detalle de asistencia (P19.12a)', () => {
         })
         await expect(hoja).toBeVisible()
         await expect(hoja.getByText('Licencias:')).toHaveCount(0)
-        await expect(hoja.getByText(/Licencia del /)).toHaveCount(0)
+        await expect(hoja.getByText(/Licencia — /)).toHaveCount(0)
         await page.keyboard.press('Escape')
         await expect(hoja).toHaveCount(0)
 
@@ -462,10 +464,6 @@ test.describe('Licencias en el detalle de asistencia (P19.12a)', () => {
         await expect(
           hoja.getByText('Licencias:').locator('xpath=..'),
         ).toContainText('1')
-        const dd = (iso: string) => {
-          const [a, m, d] = iso.split('-')
-          return `${d}/${m}/${a}`
-        }
         // En la tabla la fecha va como «17 oct 2026» (día sin cero, mes abreviado, año).
         const fechaCorta = (iso: string) => {
           const [a, , d] = iso.split('-')
@@ -473,14 +471,13 @@ test.describe('Licencias en el detalle de asistencia (P19.12a)', () => {
         }
         const filaLicencia = hoja
           .getByRole('row')
-          .filter({ hasText: 'Licencia del ' })
+          .filter({ hasText: 'Licencia — ' })
         await expect(filaLicencia).toHaveCount(1)
-        await expect(filaLicencia).toContainText(
-          `Licencia del ${dd(hace3)} al ${dd(hace3)} — e2e-licencia`,
-        )
+        // OD-19: la fila ya lleva la fecha; el texto es «Licencia — <motivo>».
+        await expect(filaLicencia).toContainText('Licencia — e2e-licencia')
         // Celda unida: una sola celda de Cliente a Observaciones, con el texto de la licencia.
         const celdaUnida = filaLicencia.getByRole('cell', {
-          name: /^Licencia del /,
+          name: /^Licencia — /,
         })
         await expect(celdaUnida).toHaveCount(1)
         const colspan = Number(await celdaUnida.getAttribute('colspan'))
@@ -498,7 +495,7 @@ test.describe('Licencias en el detalle de asistencia (P19.12a)', () => {
         const iTurno4 = posicion(
           new RegExp(fechaCorta(hace4).source.replace('$', ''), 'u'),
         )
-        const iLicencia = posicion(/Licencia del /)
+        const iLicencia = posicion(/Licencia — /)
         const iTurno2 = posicion(
           new RegExp(fechaCorta(hace2).source.replace('$', ''), 'u'),
         )
@@ -515,7 +512,7 @@ test.describe('Licencias en el detalle de asistencia (P19.12a)', () => {
           ),
         ).toBeVisible()
 
-        await test.step('la hoja mide 210 mm, su alto es múltiplo de 297 mm y las columnas cortas no se parten', async () => {
+        await test.step('la hoja mide 297 mm (A4 horizontal, OD-18), su alto es múltiplo de 210 mm y las columnas cortas no se parten', async () => {
           const medida = await medirHoja(page)
           expectHojaA4(medida)
           expectFirmasSinCruzar(medida)
@@ -548,7 +545,7 @@ test.describe('Licencias en el detalle de asistencia (P19.12a)', () => {
               )
               .toBe('ok')
             const m = await medirHoja(page)
-            paginas = Math.round(m.altoMm / 297)
+            paginas = Math.round(m.altoMm / 210)
             const huecoMm = await hoja.evaluate((nodo) => {
               const ultima = nodo.querySelector('table tbody tr:last-child')
               const firmas = nodo.querySelector('[data-print-signatures]')

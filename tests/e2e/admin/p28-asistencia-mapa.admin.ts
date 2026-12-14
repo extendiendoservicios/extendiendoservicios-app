@@ -9,7 +9,11 @@ import {
 import { MISSING_ENV_MESSAGE, readE2eEnv } from '../../fixtures/env.ts'
 import { Scenario, sessionClient } from '../../fixtures/scenario.ts'
 import { storageStatePath } from '../../fixtures/sessions.ts'
-import { ejecutarSqlEnAppDev } from '../../fixtures/sql.ts'
+import {
+  ejecutarSqlEnAppDev,
+  hayCanalSql,
+  MOTIVO_SIN_CANAL_SQL,
+} from '../../fixtures/sql.ts'
 import { cubre } from '../../fixtures/trace.ts'
 import {
   expectNoHorizontalScroll,
@@ -42,6 +46,7 @@ test.describe('cierre automático (OF-11)', () => {
     'la función del cron cierra la asignación sin fin: fin programado, marca «Cierre automático», filtro y turno completado',
     cubre('RB-A06', 'RB-A08', 'CB-05', 'P-069', 'OF-11'),
     async ({ page }) => {
+      test.skip(!hayCanalSql(), MOTIVO_SIN_CANAL_SQL)
       test.setTimeout(240_000)
       const sc = new Scenario()
       try {
@@ -181,6 +186,7 @@ test.describe('cierre automático (OF-11)', () => {
     'una asignación sin inicio fichado no se cierra sola (queda como ausente)',
     cubre('RB-A06', 'CB-05', 'OF-11'),
     async () => {
+      test.skip(!hayCanalSql(), MOTIVO_SIN_CANAL_SQL)
       test.setTimeout(120_000)
       const sc = new Scenario()
       try {

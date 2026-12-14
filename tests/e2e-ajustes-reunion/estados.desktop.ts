@@ -75,7 +75,7 @@ async function avisarEnCamino(
 
 test.describe('AJ-02: «En camino» en la planilla de administración', () => {
   test(
-    'fila celeste con «llega ~HH:MM», filtro «En camino», sin alerta roja; al fichar pasa a «Presente»',
+    'fila celeste con «llega ~HH:MM», filtro «En camino», alerta verde informativa; al fichar pasa a «Presente»',
     cubre('RB-A06', 'RB-A08', 'RB-E07', 'CB-05'),
     async ({ page }) => {
       const motivo = faltaMargenHaciaAdelante(45, 60)
@@ -105,15 +105,16 @@ test.describe('AJ-02: «En camino» en la planilla de administración', () => {
           ).toContainText('En camino')
         })
 
-        await test.step('no es una alerta: no entra en «Requiere atención» y suma a «Presentes», no a «Avisos»', async () => {
+        await test.step('P32 (OJ-04, D-09): entra en «Requiere atención» en verde (llega antes del inicio), no en rojo ni amarillo, y suma a «Presentes», no a «Avisos»', async () => {
           const atencion = page.getByRole('region', {
             name: 'Requiere atención',
           })
-          await expect(
-            atencion.getByRole('listitem').filter({
-              hasText: nombreDe('empleado1'),
-            }),
-          ).toHaveCount(0)
+          const alerta = atencion.getByRole('listitem').filter({
+            hasText: `${nombreDe('empleado1')} · En camino · llega ${llega}`,
+          })
+          await expect(alerta).toHaveCount(1)
+          await expect(alerta).toHaveClass(/bg-success-bg/)
+          await expect(alerta).not.toHaveClass(/bg-danger-bg|bg-warning-bg/)
           await expect(
             page.getByRole('region', { name: 'Indicadores de hoy' }),
           ).toContainText(/\d+ en camino/)

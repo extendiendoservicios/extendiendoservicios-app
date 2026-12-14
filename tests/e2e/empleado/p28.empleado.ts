@@ -147,8 +147,15 @@ test.describe('OF-09: instalar en iPhone', () => {
       test(
         'avisa «Abrí este enlace en Safari» y ofrece «Copiar enlace», sin los pasos',
         cubre('RB-X01', 'OF-09'),
-        async ({ page, context }) => {
-          await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+        async ({ page, context, browserName }) => {
+          // Solo Chromium tiene los permisos `clipboard-read`/`clipboard-write` (WebKit responde
+          // «Unknown permission»): en WebKit se verifica el aviso en pantalla y no el portapapeles.
+          if (browserName === 'chromium') {
+            await context.grantPermissions([
+              'clipboard-read',
+              'clipboard-write',
+            ])
+          }
           await page.goto('/app')
           const banner = page.getByRole('alert').filter({
             hasText: 'Instalá la aplicación',
@@ -162,10 +169,12 @@ test.describe('OF-09: instalar en iPhone', () => {
           await expect(banner).toContainText(
             'Enlace copiado. Pegalo en Safari.',
           )
-          const copiado = await page.evaluate(() =>
-            navigator.clipboard.readText(),
-          )
-          expect(copiado).toContain('/app')
+          if (browserName === 'chromium') {
+            const copiado = await page.evaluate(() =>
+              navigator.clipboard.readText(),
+            )
+            expect(copiado).toContain('/app')
+          }
         },
       )
     })
