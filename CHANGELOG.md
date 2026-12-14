@@ -7,6 +7,26 @@ y este proyecto sigue [Versionado Semántico](https://semver.org/lang/es/) (ADR-
 
 ## [Sin publicar]
 
+## [0.42.0] - 2026-12-14
+
+Notas de la Agenda con fechas, horario y estados; imágenes y video de YouTube en avisos y anuncios; el coordinador resuelve y entrega los avisos de faltante de insumos (P44). Migración 0099.
+
+### Agregado
+
+- Agenda: las notas pueden llevar «Recordar desde», «hasta» y un horario; aparecen en cada mes de su rango. Las notas con fecha se ordenan por fecha y hora, y los eventos de cada día por hora.
+- Agenda: estados Pendiente, Resuelto (tilde verde) y Cancelado (cruz roja) en notas, eventos y Nuevos.
+- Avisos y anuncios: hasta 3 imágenes y un video de YouTube, ambos opcionales. En el celular se ven en miniatura; la imagen completa se descarga al tocarla y el video se reproduce dentro del aviso al tocar «Ver video».
+- Insumos del coordinador: «Avisos de faltante» con «Resolver» y «Entregar» (registra el retiro en nombre de quien avisó y deja el aviso resuelto), y retiro «Para mí / Otra persona».
+
+### Cambiado
+
+- Agenda: resolver ya no pinta el elemento de verde; conserva sus colores. Los elementos que estaban en verde vuelven al color que tenían.
+- La confirmación de «Avisar faltante» menciona que también lo puede resolver un coordinador.
+
+### Corregido
+
+- Agenda: las notas ya no quedan aplastadas con el texto oculto al desplegar el bloque o al cambiar el ancho de la ventana.
+
 ## [0.41.0] - 2026-12-11
 
 Administración puede eliminar registros sin historia con registro de quién lo hizo, y buscador escribible en Consumo por cliente (P43). Migración 0098.
