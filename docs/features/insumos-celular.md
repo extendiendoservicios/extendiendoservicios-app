@@ -27,6 +27,25 @@ Las rutas se definen una vez en `src/app/routes/stockMobileRoutes.tsx` y cada v�
 - **Atajo:** «Retirar insumos» en el detalle del servicio del empleado (EMP-04) y en SUP-03 abre INS-02 con `?turno=<id>`. Solo
   aparece si el turno está entre las opciones permitidas (`WithdrawShortcut`).
 
+## Coordinador: avisos de faltante y retiro en nombre de otra persona (P44.4, OS-06)
+
+- **«Avisos de faltante» (INS-01, solo `/sup/insumos`):** `OpenShortagesSection` lee `v_open_shortage_reports` (todos los
+  abiertos, del más nuevo al más viejo) y muestra artículo o texto, quién avisó, el turno (fecha y horario) o la sede, el
+  comentario y hace cuánto. Contador en el encabezado de la sección; estado vacío «No hay avisos de faltante abiertos». La barra
+  inferior (`MobileShell`) no admite insignias: el contador vive en la sección.
+- **Resolver:** diálogo con nota obligatoria y sugerencias «Se compró» y «Hay en el depósito» (`resolve_supply_shortage`).
+- **Entregar:** abre INS-02 con `?aviso=<id>`. Se prellenan la persona que avisó (fija), el artículo (cantidad 1, si es del
+  catálogo y tiene stock) y el turno; si el turno ya no está entre las opciones, la sede (con la observación «Entrega por aviso
+  de faltante: …»). Si el aviso era de texto libre, el coordinador elige los artículos. Al confirmar, `register_withdrawal` recibe
+  `p_person_id` y `p_shortage_report_id` y el aviso queda resuelto con «Entregado: …».
+- **Retiro en nombre de otro desde «Retirar insumos»:** en el primer paso, «¿Para quién?» con «Para mí» u «Otra persona»
+  (buscador por nombre). Turnos y sedes son los del coordinador.
+- **Errores:** `SHORTAGE_ALREADY_RESOLVED` («Otra persona ya resolvió este aviso.»), `SHORTAGE_NOT_FOUND`, `PERSON_NOT_FOUND`
+  (en nombre de otro: «No encontramos a esa persona o ya no está activa») e `INSUFFICIENT_STOCK` tal cual llega, sin cantidades.
+- **Límites (D-22, D-23):** el coordinador no ve precios ni stock total y no anula retiros. La lista de personas sale de
+  `v_people_basic`: los empleados de los turnos que supervisa (ver pregunta abierta en el informe de P44.4).
+- Tras resolver o entregar se releen los avisos abiertos, mis avisos, el catálogo y mis retiros.
+
 ## Capa de datos
 
 `src/api/myStock.ts` (funciones) y `src/features/myStock/queries.ts` (hooks de TanStack Query). Ver `docs/api.md`.
