@@ -276,7 +276,7 @@ select ok(
       'upsert_supply_category(text, integer, boolean, uuid)',
       'register_stock_entry(jsonb, text, text, text, public.stock_movement_kind)',
       'adjust_stock(uuid, integer, public.stock_adjustment_reason, text)',
-      'register_withdrawal(jsonb, uuid, uuid, text, uuid)',
+      'register_withdrawal(jsonb, uuid, uuid, text, uuid, uuid)',
       'void_stock_movement(uuid, text)',
       'register_stock_count(timestamptz, jsonb, uuid, text, text)',
       'report_supply_shortage(uuid, text, uuid, uuid, text)',
@@ -541,8 +541,9 @@ select is((select count(*)::integer from public.v_my_shortage_reports), 1, 'el c
 -- Resolver: dueño y administradores, con o sin la capacidad (IS-21).
 select tests_0070e.as_user('test-db0070per-emp-a@example.com');
 select is(tests_0070e.err_hint($$select public.resolve_supply_shortage('e2500004-0000-0000-0000-0000000000f3', 'Se compró')$$), 'FORBIDDEN', 'un empleado no resuelve avisos: FORBIDDEN');
+-- Desde 0099 (P44, D-20) el coordinador también resuelve: con la nota vacía llega hasta NOTE_REQUIRED (pasó el permiso) y no cambia nada.
 select tests_0070e.as_user('test-db0070per-coord@example.com');
-select is(tests_0070e.err_hint($$select public.resolve_supply_shortage('e2500004-0000-0000-0000-0000000000f3', 'Se compró')$$), 'FORBIDDEN', 'un coordinador no resuelve avisos: FORBIDDEN');
+select is(tests_0070e.err_hint($$select public.resolve_supply_shortage('e2500004-0000-0000-0000-0000000000f3', '   ')$$), 'NOTE_REQUIRED', 'un coordinador pasa el permiso de resolver avisos (P44): NOTE_REQUIRED');
 
 select tests_0070e.as_user('test-db0070per-admin-sin@example.com');
 select is(tests_0070e.err_hint($$select public.resolve_supply_shortage('e2500004-0000-0000-0000-0000000000f3', '   ')$$), 'NOTE_REQUIRED', 'resolver sin nota: NOTE_REQUIRED');

@@ -6,9 +6,8 @@ import type { CSSProperties } from 'react'
  * violeta y turquesa) y los 10–19 son sus pasteles, en el mismo orden. Cada
  * elemento elige un color de borde y uno de relleno por separado.
  *
- * El índice 20 no es de la paleta: es el verde «resuelto» (AG-12), el verde de
- * éxito de la plataforma (`--success`, no un flúor). Lo pone el servidor al
- * tildar «Resuelto».
+ * Desde P44 (D-08, D-09) el índice 20 («verde resuelto») ya no existe: resolver o
+ * cancelar no cambia los colores, se marca con un tilde verde o una cruz roja.
  *
  * El texto sobre cada relleno sale de la luminancia del color (oscuro o blanco,
  * el que dé más contraste), así que se lee sobre cualquier relleno (AA, 4,5:1;
@@ -101,14 +100,6 @@ export const AGENDA_COLORS: readonly AgendaColor[] = [
   }),
 ]
 
-/** Índice del relleno «resuelto» (el verde de éxito de la plataforma). */
-export const RESOLVED_FILL_INDEX = 20
-
-/** Verde de éxito (`--success`), con su respaldo para la impresión. */
-export const RESOLVED_FILL_HEX = '#2e7d32'
-export const RESOLVED_FILL_CSS = `var(--success, ${RESOLVED_FILL_HEX})`
-export const RESOLVED_TEXT_COLOR = LIGHT_TEXT
-
 export function getAgendaColor(
   index: number | null | undefined,
 ): AgendaColor | null {
@@ -127,19 +118,12 @@ export interface AgendaColorStyle {
   borderColor: string | null
 }
 
-/** Colores efectivos de un par (borde, relleno), con el verde de «resuelto» para el 20. */
+/** Colores efectivos de un par (borde, relleno). */
 export function agendaColorStyle(
   border: number | null | undefined,
   fill: number | null | undefined,
 ): AgendaColorStyle {
   const borderColor = getAgendaColor(border)?.hex ?? null
-  if (fill === RESOLVED_FILL_INDEX) {
-    return {
-      background: RESOLVED_FILL_CSS,
-      color: RESOLVED_TEXT_COLOR,
-      borderColor,
-    }
-  }
   const fillColor = getAgendaColor(fill)
   return {
     background: fillColor?.hex ?? null,
@@ -166,19 +150,4 @@ export function agendaBlockStyle(
     result.borderWidth = 2
   }
   return result
-}
-
-/**
- * Relleno visible de una nota (AG-26): al resolverla, el verde va solo al botón
- * «Resuelto», no a la nota. Si el relleno es el verde de «resuelto», se muestra
- * el que tenía antes; si se pintó a mano, se respeta.
- */
-export function noteVisibleFill(item: {
-  resolved: boolean
-  fillColor: number | null
-  fillBeforeResolved: number | null
-}): number | null {
-  return item.resolved && item.fillColor === RESOLVED_FILL_INDEX
-    ? item.fillBeforeResolved
-    : item.fillColor
 }

@@ -6,7 +6,9 @@ import type { AgendaItem } from '@/api/agenda'
 import { PrintableLetterhead } from '@/features/print/PrintableLetterhead'
 import '@/features/planning/components/calendarPrint.css'
 import { useAuth } from '@/features/auth/AuthProvider'
-import { agendaBlockStyle, noteVisibleFill } from '../agendaColors'
+import { agendaBlockStyle } from '../agendaColors'
+import { agendaStatusPrintSuffix, agendaStatusTextClass } from '../agendaStatus'
+import { formatNoteWhen } from '../agendaNotes'
 import { sharedIndicatorText } from '../agendaShare'
 import {
   NEW_SLOTS,
@@ -95,7 +97,7 @@ function AgendaPrintSheet({
                   {day.events.map((event) => (
                     <div
                       key={event.id}
-                      className="mb-0.5 rounded-sm border border-neutral-400 px-0.5 text-[7pt] leading-tight"
+                      className={`mb-0.5 rounded-sm border border-neutral-400 px-0.5 text-[7pt] leading-tight ${agendaStatusTextClass(event.status)}`}
                       style={agendaBlockStyle(
                         event.borderColor,
                         event.fillColor,
@@ -103,6 +105,7 @@ function AgendaPrintSheet({
                     >
                       {eventPrintLines(event).join(' / ') ||
                         eventSummary(event)}
+                      {agendaStatusPrintSuffix(event.status)}
                       {sharedNote(event) && (
                         <span className="text-[6pt] italic">
                           {sharedNote(event)}
@@ -126,10 +129,13 @@ function AgendaPrintSheet({
                 {(columns[slot] ?? []).map((item) => (
                   <div
                     key={item.id}
-                    className="rounded-sm border border-neutral-400 p-1 text-[7.5pt] leading-tight"
+                    className={`rounded-sm border border-neutral-400 p-1 text-[7.5pt] leading-tight ${agendaStatusTextClass(item.status)}`}
                     style={agendaBlockStyle(item.borderColor, item.fillColor)}
                   >
-                    <p className="font-bold">{newItemTitle(item)}</p>
+                    <p className="font-bold">
+                      {newItemTitle(item)}
+                      {agendaStatusPrintSuffix(item.status)}
+                    </p>
                     {item.clientName &&
                       item.clientName !== newItemTitle(item) && (
                         <p>{item.clientName}</p>
@@ -160,12 +166,19 @@ function AgendaPrintSheet({
                 key={note.id}
                 className="rounded-sm border border-neutral-300 px-1.5 py-0.5"
                 style={{
-                  ...agendaBlockStyle(note.borderColor, noteVisibleFill(note)),
+                  ...agendaBlockStyle(note.borderColor, note.fillColor),
                   whiteSpace: 'pre-wrap',
                 }}
               >
-                • {note.body}
-                {note.resolved ? ' (resuelto)' : ''}
+                {formatNoteWhen(note) && (
+                  <span className="block text-[7pt]">
+                    {formatNoteWhen(note)}
+                  </span>
+                )}
+                <span className={agendaStatusTextClass(note.status)}>
+                  • {note.body}
+                </span>
+                {agendaStatusPrintSuffix(note.status)}
                 {sharedNote(note) && (
                   <span className="text-[6pt] italic">{sharedNote(note)}</span>
                 )}

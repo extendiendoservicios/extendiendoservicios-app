@@ -3,6 +3,7 @@ import { Megaphone } from 'lucide-react'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { EmptyState } from '@/components/EmptyState'
+import { AnnouncementMedia } from '@/features/announcements/components/AnnouncementMedia'
 import { formatShortDate } from '@/lib/format'
 import { useOnlineStatus } from '@/features/employee/useOnlineStatus'
 import { ackErrorMessage } from './AnnouncementsBanner'
@@ -70,6 +71,11 @@ export function AnnouncementsHistory() {
           <p className="mt-2 text-[13px] break-words whitespace-pre-line text-text-2">
             {a.body}
           </p>
+          <AnnouncementMedia
+            title={a.title}
+            images={a.images}
+            videoId={a.videoId}
+          />
           {a.readAt ? (
             <p className="mt-3 text-[12px] font-semibold text-text-3">
               Leído el {formatReadDate(a.readAt)}

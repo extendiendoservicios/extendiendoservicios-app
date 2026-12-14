@@ -91,6 +91,7 @@ describe('announcementValuesToInput', () => {
       audience: 'employees',
       visibleUntil: null,
       recipientIds: [],
+      videoId: null,
     })
   })
 

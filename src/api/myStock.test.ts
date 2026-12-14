@@ -60,6 +60,9 @@ const {
   fetchMyWithdrawals,
   fetchMyShortageReports,
   signSupplyImages,
+  fetchOpenShortageReports,
+  fetchWithdrawalPeople,
+  resolveSupplyShortage,
   registerWithdrawal,
   reportSupplyShortage,
   stockErrorMessage,
@@ -531,5 +534,163 @@ describe('mensajes de error', () => {
     }
     expect(stockErrorMessage('INSUFFICIENT_STOCK')).toBeNull()
     expect(stockErrorMessage(null)).toBeNull()
+  })
+})
+
+describe('coordinador: avisos abiertos y retiro en nombre de (P44.4)', () => {
+  it('fetchOpenShortageReports lee v_open_shortage_reports, del más nuevo al más viejo', async () => {
+    fromMock.mockReturnValue(
+      makeChainable({
+        data: [
+          {
+            id: 'r1',
+            created_at: '2026-12-14T10:00:00Z',
+            comment: 'queda poco',
+            supply_id: 's1',
+            supply_code: 'QUI-001',
+            supply_label: 'Lavandina · 1 L',
+            description: null,
+            reported_by: 'p1',
+            reported_by_name: 'Ana Pérez',
+            shift_id: 'sh1',
+            shift_date: '2026-12-15',
+            start_time: '08:00:00',
+            end_time: '12:00:00',
+            site_id: 'si1',
+            site_name: 'Sede Centro',
+            client_name: 'Limpiadora SRL',
+            status: 'open',
+          },
+        ],
+        error: null,
+      }),
+    )
+
+    const rows = await fetchOpenShortageReports()
+
+    expect(fromMock).toHaveBeenCalledWith('v_open_shortage_reports')
+    expect(calls).toContainEqual({
+      method: 'order',
+      args: ['created_at', { ascending: false }],
+    })
+    expect(rows[0]).toMatchObject({
+      id: 'r1',
+      supplyId: 's1',
+      supplyLabel: 'Lavandina · 1 L',
+      reportedBy: 'p1',
+      reportedByName: 'Ana Pérez',
+      shiftId: 'sh1',
+      siteName: 'Sede Centro',
+    })
+    expect('price' in (rows[0] ?? {})).toBe(false)
+  })
+
+  it('fetchWithdrawalPeople lee v_withdrawal_people y deja afuera a quien está logueado', async () => {
+    fromMock.mockReturnValue(
+      makeChainable({
+        data: [
+          { id: 'me', display_name: 'Cora Díaz' },
+          { id: 'p1', display_name: 'Ana Pérez' },
+        ],
+        error: null,
+      }),
+    )
+
+    const people = await fetchWithdrawalPeople('me')
+
+    expect(fromMock).toHaveBeenCalledWith('v_withdrawal_people')
+    expect(people).toEqual([{ profileId: 'p1', name: 'Ana Pérez' }])
+  })
+
+  it('resolveSupplyShortage manda el aviso y la nota recortada', async () => {
+    rpcMock.mockResolvedValue({ data: { id: 'r1' }, error: null })
+
+    await resolveSupplyShortage('r1', '  Se compró ')
+
+    expect(rpcMock).toHaveBeenCalledWith('resolve_supply_shortage', {
+      p_report_id: 'r1',
+      p_note: 'Se compró',
+    })
+  })
+
+  it('resolveSupplyShortage: SHORTAGE_ALREADY_RESOLVED dice que otra persona ya lo resolvió', async () => {
+    rpcMock.mockResolvedValue(rpcError('SHORTAGE_ALREADY_RESOLVED', 'texto'))
+
+    await expect(resolveSupplyShortage('r1', 'ok')).rejects.toMatchObject({
+      hint: 'SHORTAGE_ALREADY_RESOLVED',
+      message: 'Otra persona ya resolvió este aviso.',
+    })
+  })
+
+  it('registerWithdrawal en nombre de otra persona manda p_person_id y p_shortage_report_id, y devuelve la nota del aviso', async () => {
+    rpcMock.mockResolvedValue({
+      data: {
+        movement: {
+          id: 'm9',
+          recorded_at: '2026-12-14T15:07:00Z',
+          shift_id: 'sh1',
+          site_id: null,
+          note: null,
+        },
+        lines: [],
+        shortage_report: { resolution_note: 'Entregado: 1 × Lavandina 1 L' },
+      },
+      error: null,
+    })
+
+    const result = await registerWithdrawal({
+      lines: [{ supplyId: 's1', qty: 1 }],
+      shiftId: 'sh1',
+      personId: 'p1',
+      shortageReportId: 'r1',
+    })
+
+    expect(rpcMock).toHaveBeenCalledWith('register_withdrawal', {
+      p_lines: [{ supply_id: 's1', qty: 1 }],
+      p_shift_id: 'sh1',
+      p_site_id: undefined,
+      p_note: undefined,
+      p_person_id: 'p1',
+      p_shortage_report_id: 'r1',
+    })
+    expect(result.shortageResolutionNote).toBe('Entregado: 1 × Lavandina 1 L')
+  })
+
+  it('un retiro propio no manda p_person_id ni p_shortage_report_id', async () => {
+    rpcMock.mockResolvedValue({
+      data: {
+        movement: {
+          id: 'm1',
+          recorded_at: 'x',
+          shift_id: 'sh1',
+          site_id: null,
+          note: null,
+        },
+        lines: [],
+      },
+      error: null,
+    })
+    await registerWithdrawal({
+      lines: [{ supplyId: 's1', qty: 1 }],
+      shiftId: 'sh1',
+    })
+    const args = rpcMock.mock.calls[0]?.[1] as Record<string, unknown>
+    expect('p_person_id' in args).toBe(false)
+    expect('p_shortage_report_id' in args).toBe(false)
+  })
+
+  it('PERSON_NOT_FOUND en nombre de otra persona dice que no está o no está activa', async () => {
+    rpcMock.mockResolvedValue(rpcError('PERSON_NOT_FOUND', 'texto'))
+    await expect(
+      registerWithdrawal({
+        lines: [{ supplyId: 's1', qty: 1 }],
+        shiftId: 'sh1',
+        personId: 'p1',
+      }),
+    ).rejects.toMatchObject({
+      hint: 'PERSON_NOT_FOUND',
+      message:
+        'No encontramos a esa persona o ya no está activa. Elegí a otra.',
+    })
   })
 })

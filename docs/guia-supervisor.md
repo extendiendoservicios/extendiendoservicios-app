@@ -316,12 +316,25 @@ Vas a ver el resumen con la fecha y la hora, y lo que retiraste. Tocá **Volver 
 
 ![Avisar que falta un insumo](guias/img/emp-insumos-faltante.png)
 
-El aviso queda **Abierto** hasta que Administración lo resuelve. No es un pedido de compra: es para que la oficina se entere.
+El aviso queda **Abierto** hasta que Administración o un coordinador lo resuelvan. No es un pedido de compra: es para que la oficina se entere.
+
+### Avisos de faltante de tu equipo
+
+En **Insumos**, arriba, ves **Avisos de faltante** con todos los avisos que siguen abiertos: qué insumo falta, quién avisó, para qué turno o sede, el comentario y hace cuánto. Si no hay ninguno, dice «No hay avisos de faltante abiertos».
+
+- **Resolver:** tocá **Resolver**, escribí una nota (por ejemplo, **Se compró** o **Hay en el depósito**, que podés tocar para completarla) y confirmá. El aviso se cierra para todos.
+- **Entregar:** tocá **Entregar** para registrar el retiro a nombre de quien avisó. Se abre **Retirar insumos** con la persona, el insumo y el turno ya elegidos: revisá, tocá **Confirmar retiro** y el aviso queda resuelto con la nota «Entregado: …». Si el aviso era de un insumo que no está en el catálogo, elegí vos los artículos.
+
+Si otra persona ya resolvió el aviso, la app te lo dice («Otra persona ya resolvió este aviso»).
+
+### Retirar en nombre de otra persona
+
+Al tocar **Retirar insumos**, arriba aparece **¿Para quién?**: **Para mí** u **Otra persona** (buscala por nombre). Después elegís el turno o la sede y los artículos como siempre. El retiro queda a nombre de esa persona y registrado como cargado por vos. No ves precios ni cuánto stock hay, y no podés anular: si hay un error, avisá a Administración.
 
 ### Mis retiros y Mis avisos
 
 - **Mis retiros** (últimos 30): cuándo retiraste, para qué turno o sede, qué artículos y cuántos. Si Administración anuló uno, dice **Anulado** y el motivo; si lo cargó la oficina en tu nombre, dice «Lo cargó la oficina».
-- **Mis avisos** (últimos 30): tus faltantes con su estado, **Abierto** o **Resuelto**. Al resolverlo, Administración deja una **Respuesta** (por ejemplo, «Se compró»).
+- **Mis avisos** (últimos 30): tus faltantes con su estado, **Abierto** o **Resuelto**. Al resolverlo, Administración o un coordinador deja una **Respuesta** (por ejemplo, «Se compró»).
 
 ## Cerrar la supervisión
 

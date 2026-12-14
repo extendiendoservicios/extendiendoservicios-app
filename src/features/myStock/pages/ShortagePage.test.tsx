@@ -20,7 +20,12 @@ const REPORT = {
 function setup({
   online = true,
   report = vi.fn().mockResolvedValue(REPORT),
-}: { online?: boolean; report?: ReturnType<typeof vi.fn> } = {}) {
+  base = '/app',
+}: {
+  online?: boolean
+  report?: ReturnType<typeof vi.fn>
+  base?: '/app' | '/sup'
+} = {}) {
   mockStockQueries({
     catalog: [
       makeSupply({ id: 's1', name: 'Lavandina', presentation: '1 L' }),
@@ -37,8 +42,8 @@ function setup({
     report,
   })
   renderStockRoute(<ShortagePage />, {
-    path: '/app/insumos/faltante',
-    entry: '/app/insumos/faltante',
+    path: `${base}/insumos/faltante`,
+    entry: `${base}/insumos/faltante`,
   })
   return report
 }
@@ -46,6 +51,24 @@ function setup({
 afterEach(() => vi.restoreAllMocks())
 
 describe('ShortagePage', () => {
+  it.each([
+    ['/app', /oficina o tu coordinador lo resuelvan/],
+    ['/sup', /oficina o un coordinador lo resuelvan/],
+  ] as const)(
+    'la confirmación en %s dice quién lo resuelve',
+    async (base, texto) => {
+      setup({ base })
+      fireEvent.click(
+        screen.getByRole('button', { name: /Bolsas de residuos/ }),
+      )
+      await act(async () => {
+        fireEvent.click(screen.getByRole('button', { name: 'Enviar aviso' }))
+        await Promise.resolve()
+      })
+      expect(await screen.findByText(texto)).toBeInTheDocument()
+    },
+  )
+
   it('avisa un artículo del catálogo (también uno «Sin stock») con comentario', async () => {
     const report = setup()
 

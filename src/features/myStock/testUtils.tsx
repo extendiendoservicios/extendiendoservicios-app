@@ -6,7 +6,9 @@ import { vi } from 'vitest'
 import type {
   MyShortageReport,
   MyWithdrawal,
+  OpenShortageReport,
   SupplyCatalogItem,
+  WithdrawalPerson,
   WithdrawalShiftOption,
   WithdrawalSiteOption,
 } from '@/api/myStock'
@@ -121,15 +123,48 @@ export function makeShortage(
   }
 }
 
+export function makeOpenShortage(
+  overrides: Partial<OpenShortageReport> = {},
+): OpenShortageReport {
+  return {
+    id: 'r1',
+    createdAt: '2026-10-25T10:00:00Z',
+    comment: null,
+    supplyId: 's1',
+    supplyCode: 'QUI-001',
+    supplyLabel: 'Lavandina · 1 L',
+    description: null,
+    reportedBy: 'p1',
+    reportedByName: 'Ana Pérez',
+    shiftId: null,
+    shiftDate: null,
+    startTime: null,
+    endTime: null,
+    siteId: null,
+    siteName: null,
+    clientName: null,
+    ...overrides,
+  }
+}
+
+export function makePerson(
+  overrides: Partial<WithdrawalPerson> = {},
+): WithdrawalPerson {
+  return { profileId: 'p1', name: 'Ana Pérez', ...overrides }
+}
+
 interface QueryMocks {
   catalog?: SupplyCatalogItem[]
   shiftOptions?: WithdrawalShiftOption[]
   siteOptions?: WithdrawalSiteOption[]
   withdrawals?: MyWithdrawal[]
   shortages?: MyShortageReport[]
+  openShortages?: OpenShortageReport[]
+  people?: WithdrawalPerson[]
   online?: boolean
   register?: ReturnType<typeof vi.fn>
   report?: ReturnType<typeof vi.fn>
+  resolve?: ReturnType<typeof vi.fn>
 }
 
 /** Reemplaza todos los hooks del módulo por datos fijos. */
@@ -139,9 +174,12 @@ export function mockStockQueries({
   siteOptions = [],
   withdrawals = [],
   shortages = [],
+  openShortages = [],
+  people = [],
   online = true,
   register = vi.fn(),
   report = vi.fn(),
+  resolve = vi.fn(),
 }: QueryMocks = {}) {
   vi.spyOn(onlineModule, 'useOnlineStatus').mockReturnValue(online)
   const ok = <T,>(data: T) =>
@@ -162,6 +200,16 @@ export function mockStockQueries({
   vi.spyOn(queriesModule, 'useMyShortageReportsQuery').mockReturnValue(
     ok(shortages),
   )
+  vi.spyOn(queriesModule, 'useOpenShortagesQuery').mockReturnValue(
+    ok(openShortages),
+  )
+  vi.spyOn(queriesModule, 'useWithdrawalPeopleQuery').mockReturnValue(
+    ok(people),
+  )
+  vi.spyOn(queriesModule, 'useResolveShortageMutation').mockReturnValue({
+    mutateAsync: resolve,
+    isPending: false,
+  } as never)
   vi.spyOn(queriesModule, 'useRegisterWithdrawalMutation').mockReturnValue({
     mutateAsync: register,
     isPending: false,
@@ -170,7 +218,7 @@ export function mockStockQueries({
     mutateAsync: report,
     isPending: false,
   } as never)
-  return { register, report }
+  return { register, report, resolve }
 }
 
 export function renderStockRoute(

@@ -2,6 +2,7 @@ import { fireEvent, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import SuppliesPage from './SuppliesPage'
 import {
+  makeOpenShortage,
   makeShortage,
   makeSupply,
   makeWithdrawal,
@@ -161,5 +162,23 @@ describe('SuppliesPage', () => {
     expect(screen.getByText('Resuelto')).toBeInTheDocument()
     expect(screen.getByText('Bolsas de 120 L')).toBeInTheDocument()
     expect(screen.getByText(/Respuesta: Se compró/)).toBeInTheDocument()
+  })
+
+  it('el coordinador ve «Avisos de faltante» arriba; el empleado no', () => {
+    setup({
+      entry: '/sup/insumos',
+      openShortages: [makeOpenShortage({ id: 'r1' })],
+    })
+    expect(
+      screen.getByRole('region', { name: 'Avisos de faltante' }),
+    ).toBeInTheDocument()
+    expect(screen.getByText(/Avisó Ana Pérez/)).toBeInTheDocument()
+  })
+
+  it('el empleado no ve la sección de avisos abiertos', () => {
+    setup({ openShortages: [makeOpenShortage({ id: 'r1' })] })
+    expect(
+      screen.queryByRole('region', { name: 'Avisos de faltante' }),
+    ).toBeNull()
   })
 })

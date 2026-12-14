@@ -84,12 +84,12 @@ select ok(
     and not has_table_privilege('anon', 'public.v_announcements_admin', 'select'),
   'anon: sin select en anuncios ni en sus vistas'
 );
-select has_function('public', 'create_announcement', array['text', 'text', 'announcement_audience', 'date', 'uuid[]'], 'existe create_announcement');
-select has_function('public', 'update_announcement', array['uuid', 'text', 'text', 'announcement_audience', 'date', 'uuid[]'], 'existe update_announcement');
+select has_function('public', 'create_announcement', array['text', 'text', 'announcement_audience', 'date', 'uuid[]', 'text'], 'existe create_announcement');
+select has_function('public', 'update_announcement', array['uuid', 'text', 'text', 'announcement_audience', 'date', 'uuid[]', 'text'], 'existe update_announcement');
 select has_function('public', 'archive_announcement', array['uuid'], 'existe archive_announcement');
 select has_function('public', 'acknowledge_announcement', array['uuid'], 'existe acknowledge_announcement');
 select ok(
-  not has_function_privilege('anon', 'public.create_announcement(text,text,announcement_audience,date,uuid[])', 'execute')
+  not has_function_privilege('anon', 'public.create_announcement(text,text,announcement_audience,date,uuid[],text)', 'execute')
     and not has_function_privilege('anon', 'public.acknowledge_announcement(uuid)', 'execute'),
   'anon: sin execute en las RPC de anuncios'
 );

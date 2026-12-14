@@ -10,6 +10,7 @@ import { SegmentedControl } from '@/components/SegmentedControl'
 import type { MyShortageReport, MyWithdrawal } from '@/api/myStock'
 import { useOnlineStatus } from '@/features/employee/useOnlineStatus'
 import { CatalogBrowser } from '../components/CatalogBrowser'
+import { OpenShortagesSection } from '../components/OpenShortagesSection'
 import { formatPlace, formatShiftWhen, formatStamp } from '../format'
 import { stockBasePath, supplyLabel } from '../logic'
 import {
@@ -61,6 +62,8 @@ export default function SuppliesPage() {
           variant="ghost"
         />
       </div>
+
+      {base === '/sup' && <OpenShortagesSection base={base} online={online} />}
 
       <SegmentedControl
         mobile

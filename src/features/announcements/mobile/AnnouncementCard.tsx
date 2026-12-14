@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Megaphone } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { formatShortDate } from '@/lib/format'
+import { AnnouncementMedia } from '@/features/announcements/components/AnnouncementMedia'
 import type { MyAnnouncement } from '@/api/myAnnouncements'
 
 /**
@@ -52,6 +53,11 @@ export function AnnouncementCard({
       <p className="mt-2 text-[13px] break-words whitespace-pre-line text-text-2">
         {announcement.body}
       </p>
+      <AnnouncementMedia
+        title={announcement.title}
+        images={announcement.images}
+        videoId={announcement.videoId}
+      />
       <Button
         type="button"
         size="mobile"

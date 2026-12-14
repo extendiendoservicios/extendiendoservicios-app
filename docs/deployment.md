@@ -687,14 +687,17 @@ default-src 'self';
 script-src 'self';
 style-src 'self' 'unsafe-inline';
 font-src 'self';
-img-src 'self' data: blob: https://anesttvrnpsaaaxaquce.supabase.co https://fysuppdadwvabrjpnnoh.supabase.co https://tile.openstreetmap.org https://*.tile.openstreetmap.org https://static-map-tiles-api.arcgis.com https://ibasemaps-api.arcgis.com;
+img-src 'self' data: blob: https://i.ytimg.com https://anesttvrnpsaaaxaquce.supabase.co https://fysuppdadwvabrjpnnoh.supabase.co https://tile.openstreetmap.org https://*.tile.openstreetmap.org https://static-map-tiles-api.arcgis.com https://ibasemaps-api.arcgis.com;
 connect-src 'self' https://anesttvrnpsaaaxaquce.supabase.co https://fysuppdadwvabrjpnnoh.supabase.co https://*.ingest.de.sentry.io https://nominatim.openstreetmap.org;
 media-src 'self' blob: https://anesttvrnpsaaaxaquce.supabase.co https://fysuppdadwvabrjpnnoh.supabase.co;
 base-uri 'self';
 form-action 'self';
 frame-ancestors 'none';
-object-src 'none'
+object-src 'none';
+frame-src https://www.youtube-nocookie.com
 ```
+
+P44.3: `frame-src` y `img-src https://i.ytimg.com` existen solo para el video de YouTube de los anuncios (reproductor sin cookies y su miniatura). El iframe se monta recién cuando la persona toca «Ver video».
 
 (en el archivo real va todo en una sola línea, formato que exige `_headers`).
 

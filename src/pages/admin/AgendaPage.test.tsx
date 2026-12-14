@@ -46,7 +46,7 @@ vi.mock('@/features/agenda/queries', () => {
       dataUpdatedAt: 0,
     }),
     useSaveAgendaItemMutation: mutation,
-    useSetAgendaItemResolvedMutation: mutation,
+    useSetAgendaItemStatusMutation: mutation,
     useDuplicateAgendaItemMutation: mutation,
     useDeleteAgendaItemMutation: mutation,
     useUnshareAgendaItemMutation: mutation,
