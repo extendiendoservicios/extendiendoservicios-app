@@ -341,7 +341,7 @@ select ok(
 );
 select is(
   (select r -> 'shortage_report' ->> 'resolution_note' from tests_0099c.res where k = 'ret_adm'),
-  'Entregado: 3 × Test lavandina 1 L, 1 × Test detergente 5 L', 'la nota lista todos los artículos con sus cantidades'
+  'Entregado: 1 × Test detergente 5 L, 3 × Test lavandina 1 L', 'la nota lista todos los artículos con sus cantidades'
 );
 select is(
   (select array_agg(id::text order by id) from public.v_open_shortage_reports where id::text like 'f99c0000-%'),

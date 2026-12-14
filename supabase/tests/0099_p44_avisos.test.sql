@@ -260,7 +260,7 @@ select is(
   null, 'administración: v_announcements_admin trae video_id'
 );
 select is(
-  (select array_agg(o.name order by o.name) from storage.objects o where o.bucket_id = 'announcement-media'
+  (select array_agg(o.name order by o.name collate "C") from storage.objects o where o.bucket_id = 'announcement-media'
     and o.name like 'f99b0000-0000-0000-0000-0000000000a_/%'),
   array[
     'f99b0000-0000-0000-0000-0000000000a1/i1.jpg', 'f99b0000-0000-0000-0000-0000000000a1/i1_thumb.jpg',
@@ -294,7 +294,7 @@ select is(
   'empleado: no ve el aviso de coordinadores'
 );
 select is(
-  (select array_agg(o.name order by o.name) from storage.objects o where o.bucket_id = 'announcement-media'
+  (select array_agg(o.name order by o.name collate "C") from storage.objects o where o.bucket_id = 'announcement-media'
     and o.name like 'f99b0000-0000-0000-0000-0000000000a_/%'),
   array[
     'f99b0000-0000-0000-0000-0000000000a1/i1.jpg', 'f99b0000-0000-0000-0000-0000000000a1/i1_thumb.jpg',
@@ -308,9 +308,10 @@ select is(tests_0099b.err($$select public.add_announcement_image('f99b0000-0000-
   'FORBIDDEN', 'empleado: add_announcement_image da FORBIDDEN');
 select is(tests_0099b.err(format($e$select public.remove_announcement_image(%L)$e$, (select r ->> 'id' from tests_0099b.res where k = 'i1'))),
   'FORBIDDEN', 'empleado: remove_announcement_image da FORBIDDEN');
-select is(tests_0099b.err($$insert into public.announcement_images (announcement_id, storage_path, width, height, size_bytes, position)
-    values ('f99b0000-0000-0000-0000-0000000000a1', 'f99b0000-0000-0000-0000-0000000000a1/e.jpg', 1, 1, 1, 0)$$),
-  '42501', 'empleado: no inserta imágenes directo');
+-- Sin grant de insert: Postgres devuelve 42501 con un hint de grants que la ayuda de la prueba toma como código.
+select ok(tests_0099b.err($$insert into public.announcement_images (announcement_id, storage_path, width, height, size_bytes, position)
+    values ('f99b0000-0000-0000-0000-0000000000a1', 'f99b0000-0000-0000-0000-0000000000a1/e.jpg', 1, 1, 1, 0)$$) ~* 'GRANT INSERT|^42501$',
+  'empleado: no inserta imágenes directo');
 
 select tests_0099b.as_user('test-db0099b-emp2@example.com');
 select is((select count(*)::int from public.announcement_images), 3, 'otro empleado de la misma audiencia ve las mismas imágenes');
