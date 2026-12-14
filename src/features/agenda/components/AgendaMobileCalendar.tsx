@@ -8,6 +8,8 @@ import {
   type AgendaGridWeek,
 } from '../agendaMonth'
 import { agendaBlockStyle } from '../agendaColors'
+import { agendaStatusTextClass } from '../agendaStatus'
+import { AgendaStatusIcon } from './AgendaStatus'
 
 interface AgendaMobileCalendarProps {
   weeks: AgendaGridWeek[]
@@ -88,9 +90,16 @@ function AgendaMobileCalendar({
                 {day.events.map((event) => (
                   <span
                     key={event.id}
-                    className="block rounded-sm border border-border bg-bg px-2 py-1 text-[12.5px] leading-snug"
+                    className={cn(
+                      'block rounded-sm border border-border bg-bg px-2 py-1 text-[12.5px] leading-snug',
+                      agendaStatusTextClass(event.status),
+                    )}
                     style={agendaBlockStyle(event.borderColor, event.fillColor)}
                   >
+                    <AgendaStatusIcon
+                      status={event.status}
+                      className="mr-1 inline size-3.5 align-[-2px]"
+                    />
                     {eventSummary(event) || 'Evento'}
                   </span>
                 ))}

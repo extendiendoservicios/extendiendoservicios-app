@@ -1,5 +1,5 @@
 import { Controller, useForm } from 'react-hook-form'
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Link, useLocation, useNavigate } from 'react-router'
 import { Pencil, UserPlus } from 'lucide-react'
@@ -37,11 +37,12 @@ import {
   type AgendaNewValues,
 } from '../schemas'
 import type { AgendaSuggestions } from '../useAgendaSuggestions'
+import { AgendaStatusIcon, AgendaStatusMenu } from './AgendaStatus'
+import { agendaStatusTextClass } from '../agendaStatus'
 import { AgendaColorPicker } from './AgendaColorPicker'
 import {
   AgendaDeleteButton,
   AgendaDuplicateButton,
-  AgendaResolvedCheck,
   AgendaShareButton,
 } from './AgendaItemActions'
 import { AgendaSharedIndicator } from './AgendaSharedIndicator'
@@ -85,7 +86,6 @@ function AgendaNewCard({
     register,
     handleSubmit,
     reset,
-    setValue,
     getValues,
     formState: { errors },
   } = useForm<AgendaNewValues>({
@@ -104,14 +104,6 @@ function AgendaNewCard({
           fillColor: null,
         },
   })
-
-  // «Resuelto» cambia el relleno en el servidor: se refleja sin pisar el texto.
-  const serverFill = item?.fillColor
-  useEffect(() => {
-    if (item) {
-      setValue('fillColor', serverFill ?? null)
-    }
-  }, [item, serverFill, setValue])
 
   async function onSubmit(values: AgendaNewValues) {
     try {
@@ -160,16 +152,33 @@ function AgendaNewCard({
       data-testid="agenda-new-card"
     >
       <div className="flex items-start justify-between gap-1">
-        <p className="text-[13px] font-semibold">{newItemTitle(item)}</p>
+        <div className="flex min-w-0 items-start gap-1">
+          <AgendaStatusIcon status={item.status} className="mt-0.5" />
+          <p
+            className={cn(
+              'text-[13px] font-semibold',
+              agendaStatusTextClass(item.status),
+            )}
+          >
+            {newItemTitle(item)}
+          </p>
+        </div>
         <AgendaSharedIndicator item={item} />
       </div>
-      {item.clientName && item.clientName !== newItemTitle(item) && (
-        <p>{item.clientName}</p>
-      )}
-      {item.address && <p>{item.address}</p>}
-      {item.daysHours && <p>{item.daysHours}</p>}
-      {item.budget != null && <p>$ {formatBudget(item.budget)}</p>}
-      {item.observation && <p>{item.observation}</p>}
+      <div
+        className={cn(
+          'flex flex-col gap-1',
+          agendaStatusTextClass(item.status),
+        )}
+      >
+        {item.clientName && item.clientName !== newItemTitle(item) && (
+          <p>{item.clientName}</p>
+        )}
+        {item.address && <p>{item.address}</p>}
+        {item.daysHours && <p>{item.daysHours}</p>}
+        {item.budget != null && <p>$ {formatBudget(item.budget)}</p>}
+        {item.observation && <p>{item.observation}</p>}
+      </div>
       <div className="mt-1 flex flex-wrap items-center gap-1.5">
         <Button
           type="button"
@@ -180,6 +189,7 @@ function AgendaNewCard({
         >
           Editar
         </Button>
+        <AgendaStatusMenu item={item} compact />
         {item.clientId && (
           <Link
             to={`/admin/clientes/${item.clientId}`}
@@ -320,7 +330,7 @@ function AgendaNewCard({
         )}
       />
       <div className="flex flex-wrap items-center gap-2">
-        {item && <AgendaResolvedCheck item={item} />}
+        {item && <AgendaStatusMenu item={item} />}
         {item && !item.clientId && (
           <Button
             type="button"

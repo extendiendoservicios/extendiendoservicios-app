@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
   AGENDA_COLORS,
-  RESOLVED_FILL_INDEX,
   agendaBlockStyle,
   agendaColorStyle,
   contrastRatio,
@@ -49,11 +48,11 @@ describe('paleta de la Agenda', () => {
     expect(readableTextColor('#000000')).toBe('#ffffff')
   })
 
-  it('el índice 20 es el verde resuelto y no es de la paleta', () => {
-    expect(getAgendaColor(RESOLVED_FILL_INDEX)).toBeNull()
-    const style = agendaColorStyle(null, RESOLVED_FILL_INDEX)
-    expect(style.background).toContain('--success')
-    expect(style.color).toBe('#ffffff')
+  it('el índice 20 ya no existe: resolver no cambia los colores (P44, D-08)', () => {
+    expect(getAgendaColor(20)).toBeNull()
+    const style = agendaColorStyle(null, 20)
+    expect(style.background).toBeNull()
+    expect(style.color).toBeNull()
   })
 
   it('sin color no devuelve estilos', () => {

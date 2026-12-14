@@ -1,15 +1,7 @@
 import { useState } from 'react'
-import {
-  CalendarPlus,
-  CircleCheck,
-  Share2,
-  Trash2,
-  UserMinus,
-} from 'lucide-react'
+import { CalendarPlus, Share2, Trash2, UserMinus } from 'lucide-react'
 import { toast } from 'sonner'
-import { cn } from 'cn'
 import { Button } from '@/components/ui/button'
-import { Checkbox } from '@/components/ui/checkbox'
 import {
   Dialog,
   DialogContent,
@@ -29,47 +21,13 @@ import {
 import {
   useDeleteAgendaItemMutation,
   useDuplicateAgendaItemMutation,
-  useSetAgendaItemResolvedMutation,
   useUnshareAgendaItemMutation,
 } from '../queries'
 import { AgendaShareDialog } from './AgendaShareDialog'
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipProvider,
-  TooltipTrigger,
-} from '@/components/ui/tooltip'
 import { AgendaIconButton } from './AgendaIconButton'
 
 function errorText(error: unknown, fallback: string): string {
   return isApiError(error) ? error.message : fallback
-}
-
-/** Check «Resuelto»: al tildar, el servidor pone el verde (AG-12). */
-function AgendaResolvedCheck({ item }: { item: AgendaItem }) {
-  const setResolved = useSetAgendaItemResolvedMutation()
-  const id = `agenda-resolved-${item.id}`
-  return (
-    <div className="flex items-center gap-2">
-      <Checkbox
-        id={id}
-        checked={item.resolved}
-        disabled={setResolved.isPending}
-        onCheckedChange={(checked) =>
-          setResolved.mutate(
-            { id: item.id, resolved: checked === true },
-            {
-              onError: (error) =>
-                toast.error(errorText(error, 'No pudimos cambiar el estado.')),
-            },
-          )
-        }
-      />
-      <label htmlFor={id} className="text-[12.5px] text-text">
-        Resuelto
-      </label>
-    </div>
-  )
 }
 
 /** «Duplicar al mes siguiente» (AG-13): la copia sale sin resolver. */
@@ -223,17 +181,8 @@ function AgendaDeleteButton({
 
 /** Acciones de un ítem sin botón propio: las usa el menú ⋮ del popup del día. */
 function useAgendaItemActions(item: AgendaItem) {
-  const setResolved = useSetAgendaItemResolvedMutation()
   const duplicate = useDuplicateAgendaItemMutation()
   return {
-    toggleResolved: () =>
-      setResolved.mutate(
-        { id: item.id, resolved: !item.resolved },
-        {
-          onError: (error) =>
-            toast.error(errorText(error, 'No pudimos cambiar el estado.')),
-        },
-      ),
     duplicate: () =>
       duplicate.mutate(item.id, {
         onSuccess: () => toast.success('Lo copiamos al mes siguiente.'),
@@ -241,40 +190,6 @@ function useAgendaItemActions(item: AgendaItem) {
           toast.error(errorText(error, 'No pudimos duplicarlo.')),
       }),
   }
-}
-
-/**
- * «Resuelto» de las notas (AG-26): el único botón con texto. Activo, tiene el
- * fondo verde de la plataforma.
- */
-function AgendaResolvedIconButton({ item }: { item: AgendaItem }) {
-  const { toggleResolved } = useAgendaItemActions(item)
-  const label = item.resolved ? 'Quitar resuelto' : 'Marcar como resuelto'
-  return (
-    <TooltipProvider>
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            aria-label={label}
-            aria-pressed={item.resolved}
-            onClick={toggleResolved}
-            className={cn(
-              'h-8 gap-1 px-2.5',
-              item.resolved &&
-                'border-success bg-success text-white hover:bg-success-800',
-            )}
-          >
-            <CircleCheck aria-hidden="true" />
-            Resuelto
-          </Button>
-        </TooltipTrigger>
-        <TooltipContent>{label}</TooltipContent>
-      </Tooltip>
-    </TooltipProvider>
-  )
 }
 
 /** Duplicar al mes siguiente como ícono (AG-26). */
@@ -342,11 +257,9 @@ function AgendaDeleteIconButton({ item }: { item: AgendaItem }) {
 }
 
 export {
-  AgendaResolvedCheck,
   AgendaDuplicateButton,
   AgendaDeleteButton,
   AgendaDeleteDialog,
-  AgendaResolvedIconButton,
   AgendaDuplicateIconButton,
   AgendaDeleteIconButton,
   AgendaShareButton,

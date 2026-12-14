@@ -13,7 +13,7 @@ vi.mock('../queries', () => {
   const mutation = () => ({ mutate: vi.fn(), isPending: false })
   return {
     useSaveAgendaItemMutation: () => ({ mutate: saveMock, isPending: false }),
-    useSetAgendaItemResolvedMutation: mutation,
+    useSetAgendaItemStatusMutation: mutation,
     useDuplicateAgendaItemMutation: mutation,
     useDeleteAgendaItemMutation: mutation,
     useUnshareAgendaItemMutation: mutation,

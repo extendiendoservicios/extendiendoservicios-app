@@ -63,3 +63,28 @@ describe('useAgendaRealtime (P42.3, D-14)', () => {
     expect(removeChannelMock).toHaveBeenCalledTimes(1)
   })
 })
+
+describe('Realtime y notas con rango (P44, D-02)', () => {
+  beforeEach(() => {
+    vi.useFakeTimers()
+    handlers.length = 0
+  })
+  afterEach(() => vi.useRealTimers())
+
+  it('un cambio en agenda_items invalida todos los meses cargados, no solo el de la nota', () => {
+    const client = new QueryClient()
+    client.setQueryData(['agenda', 'items', 'u1', '2026-12-01'], [])
+    client.setQueryData(['agenda', 'items', 'u1', '2027-01-01'], [])
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <QueryClientProvider client={client}>{children}</QueryClientProvider>
+    )
+    renderHook(() => useAgendaRealtime(), { wrapper })
+    handlers[0]?.callback()
+    vi.advanceTimersByTime(300)
+    for (const month of ['2026-12-01', '2027-01-01']) {
+      expect(
+        client.getQueryState(['agenda', 'items', 'u1', month])?.isInvalidated,
+      ).toBe(true)
+    }
+  })
+})

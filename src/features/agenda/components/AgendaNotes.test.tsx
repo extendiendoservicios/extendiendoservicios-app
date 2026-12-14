@@ -7,11 +7,19 @@ vi.mock('@/features/auth/AuthProvider', () => ({
   useAuth: () => ({ roles: ['admin'], capabilities: [], userId: 'u1' }),
 }))
 
+const { saveMutate, statusMutate } = vi.hoisted(() => ({
+  saveMutate: vi.fn(),
+  statusMutate: vi.fn(),
+}))
+
 vi.mock('../queries', () => {
   const mutation = () => ({ mutate: vi.fn(), isPending: false })
   return {
-    useSaveAgendaItemMutation: mutation,
-    useSetAgendaItemResolvedMutation: mutation,
+    useSaveAgendaItemMutation: () => ({ mutate: saveMutate, isPending: false }),
+    useSetAgendaItemStatusMutation: () => ({
+      mutate: statusMutate,
+      isPending: false,
+    }),
     useDuplicateAgendaItemMutation: mutation,
     useDeleteAgendaItemMutation: mutation,
     useUnshareAgendaItemMutation: mutation,
@@ -25,7 +33,11 @@ vi.mock('../queries', () => {
 })
 
 describe('AgendaNotes', () => {
-  beforeEach(() => window.localStorage.clear())
+  beforeEach(() => {
+    window.localStorage.clear()
+    saveMutate.mockReset()
+    statusMutate.mockReset()
+  })
 
   it('arranca desplegado y la flechita pliega y recuerda la preferencia', () => {
     const note = makeAgendaItem({ kind: 'nota', body: 'Llamar a Pérez' })
@@ -64,48 +76,213 @@ describe('AgendaNotes', () => {
     expect(window.localStorage.getItem('es.agenda.notes.u1')).toBe('expanded')
   })
 
-  it('cada nota tiene cinco acciones, con un solo texto, en una sola línea', () => {
+  it('cada nota tiene seis acciones: estado, fechas, colores, duplicar, compartir y eliminar', () => {
     const note = makeAgendaItem({ kind: 'nota', body: 'Llamar a Pérez' })
     render(<AgendaNotes items={[note]} month="2026-11-01" />)
     const row = screen.getByTestId('agenda-note')
     const buttons = within(row).getAllByRole('button')
     expect(buttons.map((b) => b.getAttribute('aria-label'))).toEqual([
-      'Marcar como resuelto',
+      'Estado: Pendiente',
+      'Fechas y horario',
       'Colores',
       'Duplicar al mes siguiente',
       'Compartir con…',
       'Eliminar',
     ])
-    expect(buttons[0]).toHaveTextContent('Resuelto')
     expect(buttons.slice(1).every((b) => b.textContent === '')).toBe(true)
-    expect(buttons[0]).toHaveAttribute('aria-pressed', 'false')
   })
 
-  it('la nota resuelta muestra el check activo', () => {
-    const note = makeAgendaItem({
+  it('D-08: resuelta lleva tilde verde y conserva sus colores; cancelada, cruz roja y texto tachado', () => {
+    const done = makeAgendaItem({
+      id: 'a',
       kind: 'nota',
       body: 'Listo',
+      status: 'done',
       resolved: true,
+      fillColor: 12,
     })
-    render(<AgendaNotes items={[note]} month="2026-11-01" />)
-    expect(
-      screen.getByRole('button', { name: 'Quitar resuelto' }),
-    ).toHaveAttribute('aria-pressed', 'true')
-  })
-
-  it('al resolver, la nota conserva su relleno y el verde va al botón', () => {
-    const note = makeAgendaItem({
+    const cancelled = makeAgendaItem({
+      id: 'b',
       kind: 'nota',
-      body: 'Listo',
+      body: 'Ya no',
+      status: 'cancelled',
       resolved: true,
-      fillColor: 20,
-      fillBeforeResolved: null,
     })
-    render(<AgendaNotes items={[note]} month="2026-11-01" />)
-    expect(screen.getByTestId('agenda-note').style.background).toBe('')
-    expect(screen.getByRole('button', { name: 'Quitar resuelto' })).toHaveClass(
-      'bg-success',
+    render(<AgendaNotes items={[done, cancelled]} month="2026-11-01" />)
+    const [doneRow, cancelledRow] = screen.getAllByTestId('agenda-note')
+    expect(within(doneRow!).getByRole('img', { name: 'Resuelto' })).toHaveClass(
+      'text-success',
     )
+    expect(doneRow!.style.background).not.toBe('')
+    expect(within(doneRow!).getByLabelText('Texto de la nota')).not.toHaveClass(
+      'line-through',
+    )
+    expect(
+      within(cancelledRow!).getByRole('img', { name: 'Cancelado' }),
+    ).toHaveClass('text-danger')
+    expect(
+      within(cancelledRow!).getByLabelText('Texto de la nota'),
+    ).toHaveClass('line-through')
+  })
+
+  it('D-03: primero las notas con fecha, por desde y hora; después las sin fecha; lo cerrado al final de cada grupo', () => {
+    const notes = [
+      makeAgendaItem({
+        id: '1',
+        kind: 'nota',
+        body: 'sin fecha B',
+        position: 2,
+      }),
+      makeAgendaItem({
+        id: '2',
+        kind: 'nota',
+        body: 'sin fecha A',
+        position: 1,
+      }),
+      makeAgendaItem({
+        id: '3',
+        kind: 'nota',
+        body: 'con hora',
+        remindFrom: '2026-12-15',
+        timeFrom: '09:00',
+      }),
+      makeAgendaItem({
+        id: '4',
+        kind: 'nota',
+        body: 'sin hora',
+        remindFrom: '2026-12-15',
+      }),
+      makeAgendaItem({
+        id: '5',
+        kind: 'nota',
+        body: 'cerrada con fecha',
+        remindFrom: '2026-12-01',
+        status: 'done',
+        resolved: true,
+      }),
+      makeAgendaItem({
+        id: '6',
+        kind: 'nota',
+        body: 'cerrada sin fecha',
+        status: 'cancelled',
+        resolved: true,
+        position: 0,
+      }),
+    ]
+    render(<AgendaNotes items={notes} month="2026-12-01" />)
+    expect(
+      screen
+        .getAllByLabelText('Texto de la nota')
+        .map((field) => (field as HTMLTextAreaElement).value),
+    ).toEqual([
+      'sin hora',
+      'con hora',
+      'cerrada con fecha',
+      'sin fecha A',
+      'sin fecha B',
+      'cerrada sin fecha',
+    ])
+  })
+
+  it('D-04: la nota con fechas muestra la línea chica arriba del texto', () => {
+    const note = makeAgendaItem({
+      kind: 'nota',
+      body: 'Reunión',
+      remindFrom: '2026-12-15',
+      remindTo: '2026-12-15',
+      timeFrom: '09:00',
+      timeTo: '11:00',
+    })
+    render(<AgendaNotes items={[note]} month="2026-12-01" />)
+    expect(screen.getByTestId('agenda-note-when')).toHaveTextContent(
+      'Mar 15 dic · 9:00–11:00',
+    )
+  })
+
+  it('D-06: una nota con fechas no ofrece «Duplicar al mes siguiente»', () => {
+    const note = makeAgendaItem({
+      kind: 'nota',
+      body: 'Con fechas',
+      remindFrom: '2026-12-15',
+    })
+    render(<AgendaNotes items={[note]} month="2026-12-01" />)
+    expect(
+      screen.queryByRole('button', { name: 'Duplicar al mes siguiente' }),
+    ).not.toBeInTheDocument()
+  })
+
+  it('D-04: el panel de fechas valida antes de guardar y manda los campos a save_agenda_item', async () => {
+    const note = makeAgendaItem({
+      id: 'n1',
+      month: '2026-11-01',
+      kind: 'nota',
+      body: 'Llamar',
+      borderColor: 2,
+    })
+    render(<AgendaNotes items={[note]} month="2026-12-01" />)
+    fireEvent.click(screen.getByRole('button', { name: 'Fechas y horario' }))
+    const from = await screen.findByLabelText('Recordar desde')
+    fireEvent.change(from, { target: { value: '2026-12-20' } })
+    fireEvent.change(screen.getByLabelText('Hasta'), {
+      target: { value: '2026-12-10' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar' }))
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'no puede ser anterior a «desde»',
+    )
+    expect(saveMutate).not.toHaveBeenCalled()
+
+    fireEvent.change(screen.getByLabelText('Hasta'), {
+      target: { value: '2026-12-24' },
+    })
+    fireEvent.change(screen.getByLabelText('Horario de'), {
+      target: { value: '09:00' },
+    })
+    fireEvent.change(screen.getByLabelText('Horario a'), {
+      target: { value: '08:00' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar' }))
+    expect(screen.getByRole('alert')).toHaveTextContent('posterior')
+    fireEvent.change(screen.getByLabelText('Horario a'), {
+      target: { value: '11:00' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar' }))
+    expect(saveMutate).toHaveBeenCalledTimes(1)
+    expect(saveMutate.mock.calls[0]?.[0]).toMatchObject({
+      id: 'n1',
+      kind: 'nota',
+      // La nota conserva su mes: con «desde» el servidor lo deriva.
+      month: '2026-11-01',
+      borderColor: 2,
+      fields: {
+        body: 'Llamar',
+        remindFrom: '2026-12-20',
+        remindTo: '2026-12-24',
+        timeFrom: '09:00',
+        timeTo: '11:00',
+      },
+    })
+  })
+
+  it('editar el texto de una nota con fechas no pierde las fechas', () => {
+    const note = makeAgendaItem({
+      id: 'n1',
+      kind: 'nota',
+      body: 'Llamar',
+      remindFrom: '2026-12-15',
+      timeFrom: '09:30',
+    })
+    render(<AgendaNotes items={[note]} month="2026-12-01" />)
+    const field = screen.getByLabelText('Texto de la nota')
+    fireEvent.change(field, { target: { value: 'Llamar a Pérez' } })
+    fireEvent.blur(field)
+    expect(saveMutate.mock.calls[0]?.[0]).toMatchObject({
+      fields: {
+        body: 'Llamar a Pérez',
+        remindFrom: '2026-12-15',
+        timeFrom: '09:30',
+      },
+    })
   })
 
   it('el texto de la nota es un textarea multilínea', () => {

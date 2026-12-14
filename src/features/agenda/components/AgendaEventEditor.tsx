@@ -1,4 +1,3 @@
-import { useEffect } from 'react'
 import { Controller, useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { toast } from 'sonner'
@@ -18,12 +17,9 @@ import {
   type AgendaEventValues,
 } from '../schemas'
 import type { AgendaSuggestions } from '../useAgendaSuggestions'
+import { AgendaStatusMenu } from './AgendaStatus'
 import { AgendaColorPicker } from './AgendaColorPicker'
-import {
-  AgendaDeleteButton,
-  AgendaDuplicateButton,
-  AgendaResolvedCheck,
-} from './AgendaItemActions'
+import { AgendaDeleteButton, AgendaDuplicateButton } from './AgendaItemActions'
 import { SuggestInput } from './SuggestInput'
 
 interface AgendaEventEditorProps {
@@ -58,7 +54,6 @@ function AgendaEventEditor({
     register,
     handleSubmit,
     reset,
-    setValue,
     formState: { errors, isDirty },
   } = useForm<AgendaEventValues>({
     resolver: zodResolver(agendaEventSchema),
@@ -76,15 +71,6 @@ function AgendaEventEditor({
           fillColor: null,
         },
   })
-
-  // El check «Resuelto» cambia el relleno en el servidor: se refleja acá sin
-  // pisar lo que se esté escribiendo.
-  const serverFill = item?.fillColor
-  useEffect(() => {
-    if (item) {
-      setValue('fillColor', serverFill ?? null)
-    }
-  }, [item, serverFill, setValue])
 
   async function onSubmit(values: AgendaEventValues) {
     try {
@@ -243,7 +229,7 @@ function AgendaEventEditor({
       </div>
 
       <div className="flex flex-wrap items-center gap-2">
-        {item && <AgendaResolvedCheck item={item} />}
+        {item && <AgendaStatusMenu item={item} />}
         <div className="ml-auto flex flex-wrap items-center gap-2">
           {item && <AgendaDuplicateButton item={item} />}
           {item && <AgendaDeleteButton item={item} />}
