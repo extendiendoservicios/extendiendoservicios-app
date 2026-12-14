@@ -3169,3 +3169,32 @@ Renglones de la lista diaria como el parte de WhatsApp (AG-21..AG-25). Los rengl
 - **RPC** (solo owner y admin): `set_agenda_employee_fixed_line(p_employee_id, p_text)`, `save_agenda_staff_line(p_id, p_employee_id, p_day, p_body, p_position)` (alta con `p_id` null; `p_position` null = al final de la persona y el día; en edición `p_day` y `p_position` null no cambian) y `delete_agenda_staff_line(p_id)`. `set_agenda_employee_color` se redefine: ya no borra la fila si tiene `fixed_line`.
 - **Errores**: `FORBIDDEN`, `EMPLOYEE_NOT_FOUND`, `INVALID_DATE`, `EMPTY_AGENDA_ITEM`, `TEXT_TOO_LONG`, `STAFF_LINE_NOT_FOUND`.
 - Tests: `0093_p37_lista_diaria`.
+
+## 0099 · Observaciones del 14 dic (P44.1)
+
+Una sola migración, `0099_p44_observaciones_14_dic.sql` (OS-01 a OS-06, D-01 a D-24). Tests: `0099_p44_agenda`, `0099_p44_avisos`, `0099_p44_insumos`; se actualizaron `0042`, `0070_estructura`, `0070_permisos`, `0072`, `0092` y `0095` por las firmas y reglas que cambian.
+
+### Agenda (OS-01, OS-02, OS-03)
+
+- **`agenda_items`**: columnas `status` (`pending` por defecto, `done`, `cancelled`; fuente de verdad), `remind_from`, `remind_to`, `time_from`, `time_to` (solo notas). Checks: `remind_to >= remind_from` y exige `remind_from`; `time_to > time_from` y exige `time_from`; las cuatro solo con `kind = 'nota'`. `fill_color` vuelve a ir de 0 a 19: la migración restaura `fill_color = fill_before_resolved` donde valía 20 (D-09) y deja `fill_before_resolved` en `null` (columna sin uso).
+- **Sincronización**: el trigger `trg_agenda_sync_status` deriva `resolved = (status = 'done')` y `resolved_at` (`now()` al pasar a resuelto o cancelado, `null` si vuelve a pendiente). Nadie escribe `resolved` a mano.
+- **`set_agenda_item_status(p_id, p_status)`**: `pending`, `done` o `cancelled` (`INVALID_STATUS` si no). Mismos permisos que antes (O, A; autor o destinatario; si no, `AGENDA_ITEM_NOT_FOUND`). No toca colores (D-08). `set_agenda_item_resolved(p_id, p_resolved)` queda como envoltorio (`true` = `done`; `false` = `pending` solo si estaba resuelto).
+- **`save_agenda_item`** (misma firma): en la nota acepta en `p_fields` `remind_from`, `remind_to` (`yyyy-mm-dd`), `time_from`, `time_to` (`HH:MM`). Con `remind_from`, `month` se deriva de esa fecha. Errores nuevos: `INVALID_DATE_RANGE` (hasta sin desde o anterior) e `INVALID_TIME_RANGE` (hora ilegible, fin sin inicio o no posterior); el relleno ahora va de 0 a 19 (`INVALID_COLOR` con 20).
+- **`duplicate_agenda_item_to_next_month`**: la copia sale `pending`, con los mismos colores; en las notas copia el horario pero no `remind_from` ni `remind_to`. `mark_agenda_item_client` deja el elemento en `done` sin cambiar colores.
+- **Lectura del mes: `get_agenda_month(p_month date)`** (`security invoker`, devuelve filas de `v_agenda_items`, que se recreó para incluir las columnas nuevas). Eventos y Nuevos por `month`; notas sin fecha por `month`; notas con `remind_from` cuyo rango toca el mes. Sin `remind_to`: pendiente = en todos los meses desde `remind_from`; resuelta o cancelada = hasta el mes en que se resolvió o canceló (`resolved_at` en hora de Buenos Aires; mínimo el mes de `remind_from`). Sin orden garantizado.
+- **Realtime** (0097): `agenda_items` ya viaja con la fila completa, así que las columnas nuevas llegan sin cambios.
+
+### Avisos y anuncios (OS-04)
+
+- **`announcements.video_id`**: 11 caracteres `[A-Za-z0-9_-]` o `null` (check). `create_announcement(..., p_video_id text default null)` y `update_announcement(..., p_video_id text default null)` (las firmas de 0042 se eliminaron): `INVALID_VIDEO_ID` si no cumple; texto vacío = sin video. `update_announcement` reemplaza todo: omitir `p_video_id` quita el video. Cambiar el video actualiza `content_updated_at` (D-15).
+- **`announcement_images`**: `id`, `announcement_id`, `storage_path`, `thumb_path` (opcional), `width`, `height`, `size_bytes`, `position` (0 a 2, única por aviso), `created_at`, `created_by`. Solo `select`: dueño/administrador, o quien ve el aviso (la RLS de `announcements`, o sea destinatarios de un aviso vigente y no archivado).
+- **Bucket privado `announcement-media`** (5 MB; jpeg, png, webp). Ruta: `{announcement_id}/{nombre}`. Lectura de objetos: dueño/administrador o quien ve la fila de `announcement_images` (imagen o miniatura). Alta y baja de objetos: dueño/administrador. Sin política de update.
+- **`add_announcement_image(p_announcement_id, p_storage_path, p_width, p_height, p_size_bytes, p_thumb_path default null)`**: O, A. El archivo ya tiene que estar subido. Errores: `ANNOUNCEMENT_NOT_FOUND`, `ANNOUNCEMENT_ARCHIVED`, `INVALID_IMAGE_PATH`, `INVALID_IMAGE`, `IMAGE_NOT_UPLOADED`, `IMAGES_LIMIT_REACHED` (máximo 3), `IMAGE_ALREADY_ADDED`. **`remove_announcement_image(p_image_id)`**: devuelve la fila borrada (el front borra los archivos con la API de Storage); `IMAGE_NOT_FOUND`, `ANNOUNCEMENT_ARCHIVED`. Ambas actualizan `content_updated_at`.
+- **Vistas**: `v_my_announcements` y `v_announcements_admin` suman al final `video_id` e `images` (jsonb ordenado por `position`: `{id, storage_path, thumb_path, width, height, size_bytes, position}`).
+- **Medidor de espacio**: `storage_usage()` ya suma todos los buckets, así que incluye `announcement-media` sin cambios.
+
+### Insumos (OS-06)
+
+- **`v_open_shortage_reports`** (`security_invoker`, sobre `app.open_shortage_reports()`): avisos de faltante abiertos de todas las personas, sin precios ni stock; solo coordinador, dueño y administradores (el resto, cero filas).
+- **`resolve_supply_shortage(p_report_id, p_note)`**: ahora también el coordinador (el empleado sigue con `FORBIDDEN`).
+- **`register_withdrawal(p_lines, p_shift_id, p_site_id, p_note, p_person_id, p_shortage_report_id)`** (6 parámetros; se eliminó la de 5): el retiro en nombre de otra persona sigue en `p_person_id`. Lo carga la administración con `manage_stock` (opciones de administración, IS-35) o el coordinador (sus opciones: todos los turnos de hoy a +7 y todas las sedes activas); quien no es ninguno, `FORBIDDEN`. `recorded_by` es quien carga. `p_shortage_report_id` (coordinador, dueño o administrador; si no, `FORBIDDEN`) resuelve ese aviso en la misma transacción con la nota `Entregado: <cantidad × artículo>, ...` y devuelve la fila en la clave `shortage_report`; `SHORTAGE_NOT_FOUND`, `SHORTAGE_ALREADY_RESOLVED`. El error de stock insuficiente del coordinador no dice cuánto queda (D-22).

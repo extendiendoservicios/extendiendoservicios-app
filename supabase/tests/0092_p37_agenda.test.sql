@@ -174,8 +174,8 @@ select ok(
 insert into tests_0092.res (k, r)
 select 'resuelto', to_jsonb(i) from public.set_agenda_item_resolved((select (r ->> 'id')::uuid from tests_0092.res where k = 'ev31oct'), true) i;
 
-select is((select r ->> 'fill_color' from tests_0092.res where k = 'resuelto'), '20', 'resolver: el relleno pasa al verde (20)');
-select is((select r ->> 'fill_before_resolved' from tests_0092.res where k = 'resuelto'), '5', 'resolver: guarda el relleno anterior');
+select is((select r ->> 'fill_color' from tests_0092.res where k = 'resuelto'), '5', 'resolver: el relleno no cambia (desde 0099, D-08)');
+select is((select r ->> 'fill_before_resolved' from tests_0092.res where k = 'resuelto'), null, 'resolver: ya no guarda el relleno anterior (0099)');
 select ok((select r ->> 'resolved_at' is not null and (r ->> 'resolved')::boolean from tests_0092.res where k = 'resuelto'), 'resolver: marca resolved y resolved_at');
 
 insert into tests_0092.res (k, r)
@@ -184,7 +184,7 @@ select is((select r ->> 'fill_color' from tests_0092.res where k = 'dupresuelto'
 
 insert into tests_0092.res (k, r)
 select 'desresuelto', to_jsonb(i) from public.set_agenda_item_resolved((select (r ->> 'id')::uuid from tests_0092.res where k = 'ev31oct'), false) i;
-select is((select r ->> 'fill_color' from tests_0092.res where k = 'desresuelto'), '5', 'desresolver: restaura el relleno anterior');
+select is((select r ->> 'fill_color' from tests_0092.res where k = 'desresuelto'), '5', 'desresolver: el relleno sigue igual (0099)');
 select ok((select r ->> 'resolved_at' is null and not (r ->> 'resolved')::boolean from tests_0092.res where k = 'desresuelto'), 'desresolver: limpia resolved_at');
 
 -- Vincular cliente.
@@ -195,9 +195,9 @@ select is(
 insert into tests_0092.res (k, r)
 select 'vinculado', to_jsonb(i) from public.mark_agenda_item_client((select (r ->> 'id')::uuid from tests_0092.res where k = 'nuevo'), 'f92a0000-0000-0000-0000-000000000001') i;
 select ok(
-  (select r ->> 'client_id' = 'f92a0000-0000-0000-0000-000000000001' and (r ->> 'resolved')::boolean and r ->> 'fill_color' = '20' and r ->> 'fill_before_resolved' = '7'
+  (select r ->> 'client_id' = 'f92a0000-0000-0000-0000-000000000001' and (r ->> 'resolved')::boolean and r ->> 'fill_color' = '7' and r ->> 'fill_before_resolved' is null
    from tests_0092.res where k = 'vinculado'),
-  'mark_agenda_item_client: vincula, resuelve y pasa al verde'
+  'mark_agenda_item_client: vincula y resuelve sin cambiar el relleno (0099)'
 );
 
 -- Validaciones.

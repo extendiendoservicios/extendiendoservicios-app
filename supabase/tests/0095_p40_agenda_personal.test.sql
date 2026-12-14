@@ -295,7 +295,7 @@ select is((select r ->> 'updated_by' from tests_0095.res where k = 'a_edita'), '
 -- Resuelve.
 insert into tests_0095.res (k, r)
 select 'a_resuelve', to_jsonb(i) from public.set_agenda_item_resolved((select (r ->> 'id')::uuid from tests_0095.res where k = 'o_ev'), true) i;
-select is((select r ->> 'fill_color' from tests_0095.res where k = 'a_resuelve'), '20', 'el destinatario resuelve');
+select is((select r ->> 'status' from tests_0095.res where k = 'a_resuelve'), 'done', 'el destinatario resuelve (status done desde 0099)');
 
 -- Vincula un cliente en un Nuevo compartido.
 insert into tests_0095.res (k, r)
