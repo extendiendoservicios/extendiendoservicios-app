@@ -8,7 +8,7 @@ import { ApiError, fromPostgrestError } from './errors'
  * (`v_supply_catalog`), las opciones de turno y de sede para retirar
  * (`v_withdrawal_shift_options`, `v_withdrawal_site_options`), lo propio
  * (`v_my_withdrawals`, `v_my_shortage_reports`) y llama a `register_withdrawal`
- * (siempre el retiro propio: sin `p_person_id`) y `report_supply_shortage`
+ * (el propio, o en nombre de otra persona con `p_person_id` y resolviendo un aviso con `p_shortage_report_id`, P44.4), `resolve_supply_shortage` y `report_supply_shortage`
  * (`docs/database.md`, «Insumos y control de stock»).
  *
  * Nada de lo que sale de acá lleva precios ni stock (IS-20). La hora de cada
@@ -54,6 +54,8 @@ export const STOCK_HINT_MESSAGES: Record<string, string> = {
   NOTE_REQUIRED: 'Contanos para qué es: la observación es obligatoria.',
   SHORTAGE_TARGET_REQUIRED:
     'Elegí un artículo del catálogo o escribí cuál es el que falta.',
+  SHORTAGE_ALREADY_RESOLVED: 'Otra persona ya resolvió este aviso.',
+  SHORTAGE_NOT_FOUND: 'No encontramos ese aviso. Actualizá la lista.',
 }
 
 /** Mensaje en español de un código de error (`null` si no hay uno propio). */
@@ -172,6 +174,13 @@ export interface MyShortageReport {
 
 export interface WithdrawalInput {
   lines: { supplyId: string; qty: number }[]
+  /**
+   * Retiro en nombre de otra persona (coordinador, D-21): el empleado o
+   * coordinador que retira. Sin esto, retira la sesión.
+   */
+  personId?: string | null
+  /** Aviso de faltante que se resuelve con la entrega («Entregado: …», D-21). */
+  shortageReportId?: string | null
   /** Turno puntual o sede (uno de los dos). */
   shiftId?: string | null
   siteId?: string | null
@@ -188,6 +197,35 @@ export interface WithdrawalResult {
   siteId: string | null
   note: string | null
   lines: WithdrawalLine[]
+  /** Con `shortageReportId`: el aviso quedó resuelto con esta nota. */
+  shortageResolutionNote: string | null
+}
+
+/** Un aviso de faltante abierto, de cualquier persona (solo el coordinador, D-19). */
+export interface OpenShortageReport {
+  id: string
+  createdAt: string
+  comment: string | null
+  /** Artículo del catálogo, o `null` si el aviso fue de texto libre. */
+  supplyId: string | null
+  supplyCode: string | null
+  supplyLabel: string | null
+  description: string | null
+  reportedBy: string
+  reportedByName: string
+  shiftId: string | null
+  shiftDate: string | null
+  startTime: string | null
+  endTime: string | null
+  siteId: string | null
+  siteName: string | null
+  clientName: string | null
+}
+
+/** Persona a la que se le puede cargar un retiro (`v_people_basic`). */
+export interface WithdrawalPerson {
+  profileId: string
+  name: string
 }
 
 export interface ShortageInput {
@@ -383,6 +421,62 @@ export async function fetchMyShortageReports(
 }
 
 /**
+ * Avisos de faltante abiertos de todas las personas (`v_open_shortage_reports`,
+ * D-19): sin precios ni stock. Solo los ve el coordinador (para el resto la
+ * vista no devuelve filas).
+ */
+export async function fetchOpenShortageReports(): Promise<
+  OpenShortageReport[]
+> {
+  const { data, error } = await supabase
+    .from('v_open_shortage_reports')
+    .select('*')
+    .order('created_at', { ascending: false })
+
+  if (error) throw fromPostgrestError(error)
+  return (data ?? []).map((row) => ({
+    id: row.id as string,
+    createdAt: row.created_at as string,
+    comment: row.comment,
+    supplyId: row.supply_id,
+    supplyCode: row.supply_code,
+    supplyLabel: row.supply_label,
+    description: row.description,
+    reportedBy: row.reported_by as string,
+    reportedByName: row.reported_by_name ?? '',
+    shiftId: row.shift_id,
+    shiftDate: row.shift_date,
+    startTime: row.start_time,
+    endTime: row.end_time,
+    siteId: row.site_id,
+    siteName: row.site_name,
+    clientName: row.client_name,
+  }))
+}
+
+/**
+ * Personas a las que el coordinador puede cargarles un retiro: `v_withdrawal_people`
+ * (empleados y coordinadores activos de toda la empresa, las mismas que acepta
+ * `register_withdrawal`), sin la propia.
+ */
+export async function fetchWithdrawalPeople(
+  selfId: string | null,
+): Promise<WithdrawalPerson[]> {
+  const { data, error } = await supabase
+    .from('v_withdrawal_people')
+    .select('id, display_name')
+    .order('display_name', { ascending: true })
+
+  if (error) throw fromPostgrestError(error)
+  return (data ?? [])
+    .filter((row) => row.id && row.id !== selfId)
+    .map((row) => ({
+      profileId: row.id as string,
+      name: row.display_name ?? '',
+    }))
+}
+
+/**
  * Firma las imágenes del bucket privado `supply-images` en una sola llamada
  * (nunca se arma una URL pública). Devuelve ruta -> URL; lo que no se pudo
  * firmar no aparece y la pantalla muestra el ícono de siempre.
@@ -420,9 +514,10 @@ interface RawWithdrawalResult {
     note: string | null
   }
   lines: RawLine[]
+  shortage_report?: { resolution_note: string | null } | null
 }
 
-/** Registra el retiro propio (`p_person_id` no se manda). Descuenta el stock en el momento (IS-13). */
+/** Registra el retiro (el propio, o en nombre de otra persona si hay `personId`). Descuenta el stock en el momento (IS-13). */
 export async function registerWithdrawal(
   input: WithdrawalInput,
 ): Promise<WithdrawalResult> {
@@ -434,8 +529,23 @@ export async function registerWithdrawal(
     p_shift_id: input.shiftId || undefined,
     p_site_id: input.shiftId ? undefined : input.siteId || undefined,
     p_note: input.note?.trim() || undefined,
+    // Solo si es en nombre de otra persona o de un aviso: sin esas claves el
+    // retiro es el propio (misma llamada de siempre).
+    ...(input.personId ? { p_person_id: input.personId } : {}),
+    ...(input.shortageReportId
+      ? { p_shortage_report_id: input.shortageReportId }
+      : {}),
   })
-  if (error) throw toStockError(error)
+  if (error) {
+    const mapped = toStockError(error)
+    if (mapped.hint === 'PERSON_NOT_FOUND' && input.personId) {
+      throw new ApiError(
+        'No encontramos a esa persona o ya no está activa. Elegí a otra.',
+        mapped.hint,
+      )
+    }
+    throw mapped
+  }
 
   const raw = data as unknown as RawWithdrawalResult
   return {
@@ -445,7 +555,20 @@ export async function registerWithdrawal(
     siteId: raw.movement.site_id,
     note: raw.movement.note,
     lines: asArray<RawLine>(raw.lines).map(mapLine),
+    shortageResolutionNote: raw.shortage_report?.resolution_note ?? null,
   }
+}
+
+/** Resuelve un aviso de faltante con una nota (coordinador, D-20). */
+export async function resolveSupplyShortage(
+  reportId: string,
+  note: string,
+): Promise<void> {
+  const { error } = await supabase.rpc('resolve_supply_shortage', {
+    p_report_id: reportId,
+    p_note: note.trim(),
+  })
+  if (error) throw toStockError(error)
 }
 
 /** Avisa que falta un insumo: un artículo del catálogo o un texto libre (IS-29). */
