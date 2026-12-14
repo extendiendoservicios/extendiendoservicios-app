@@ -116,3 +116,51 @@ describe('AgendaNotes', () => {
     expect(field).toHaveValue('uno\ndos')
   })
 })
+
+describe('AgendaNotes — alto de las notas (P44, OS-05)', () => {
+  beforeEach(() => window.localStorage.clear())
+
+  it('D-17: plegado al cargar, al desplegar la nota se mide y no queda aplastada', () => {
+    const callbacks: ResizeObserverCallback[] = []
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(cb: ResizeObserverCallback) {
+          callbacks.push(cb)
+        }
+        observe() {}
+        unobserve() {}
+        disconnect() {}
+      },
+    )
+    let width = 0
+    const widthSpy = vi
+      .spyOn(HTMLElement.prototype, 'clientWidth', 'get')
+      .mockImplementation(() => width)
+    const heightSpy = vi
+      .spyOn(HTMLElement.prototype, 'scrollHeight', 'get')
+      .mockImplementation(() => (width === 0 ? 0 : 42))
+    try {
+      window.localStorage.setItem('es.agenda.notes.u1', 'collapsed')
+      const note = makeAgendaItem({ kind: 'nota', body: 'NAVIDAD' })
+      render(<AgendaNotes items={[note]} month="2026-12-01" />)
+      const field = screen.getByRole('textbox', {
+        name: 'Texto de la nota',
+        hidden: true,
+      })
+      // Oculto: no se fija un alto de 0 px.
+      expect(field.style.height).not.toBe('0px')
+
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Desplegar las notas' }),
+      )
+      width = 220
+      callbacks.forEach((cb) => cb([], {} as ResizeObserver))
+      expect(field.style.height).toBe('42px')
+    } finally {
+      widthSpy.mockRestore()
+      heightSpy.mockRestore()
+      vi.unstubAllGlobals()
+    }
+  })
+})

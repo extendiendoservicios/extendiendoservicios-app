@@ -1,4 +1,4 @@
-import { useId, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import { Plus } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
@@ -59,19 +59,48 @@ function useSaveNote(month: string) {
   }
 }
 
-/** Textarea que crece con el contenido: sin scroll interno (AG-26). */
+function fitHeight(element: HTMLTextAreaElement) {
+  // Oculto o sin ancho (bloque plegado, panel cerrado): la medida daría 0 y el
+  // campo quedaría aplastado (P44, OS-05). Se mide cuando vuelva a verse.
+  if (element.clientWidth === 0) {
+    return
+  }
+  element.style.height = 'auto'
+  element.style.height = `${element.scrollHeight}px`
+}
+
+/**
+ * Textarea que crece con el contenido: sin scroll interno (AG-26). Vuelve a
+ * medir cuando cambia el texto y cuando cambia su ancho, incluido el paso de
+ * oculto a visible (P44, D-17).
+ */
 function AutoTextarea({
   value,
   ...props
 }: React.ComponentProps<typeof Textarea> & { value: string }) {
   const ref = useRef<HTMLTextAreaElement>(null)
   useLayoutEffect(() => {
-    const element = ref.current
-    if (element) {
-      element.style.height = 'auto'
-      element.style.height = `${element.scrollHeight}px`
+    if (ref.current) {
+      fitHeight(ref.current)
     }
   }, [value])
+  useEffect(() => {
+    const element = ref.current
+    if (!element || typeof ResizeObserver === 'undefined') {
+      return
+    }
+    let lastWidth = element.clientWidth
+    const observer = new ResizeObserver(() => {
+      // Solo los cambios de ancho: el alto lo cambia fitHeight y no debe
+      // volver a disparar la medida.
+      if (element.clientWidth !== lastWidth) {
+        lastWidth = element.clientWidth
+        fitHeight(element)
+      }
+    })
+    observer.observe(element)
+    return () => observer.disconnect()
+  }, [])
   return (
     <Textarea
       ref={ref}
