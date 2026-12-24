@@ -66,7 +66,7 @@ begin
   return null;
 exception when others then
   get stacked diagnostics v_hint = pg_exception_hint;
-  return coalesce(nullif(v_hint, ''), sqlstate);
+  return case when v_hint ~ '^[A-Z][A-Z0-9_]*$' then v_hint else sqlstate end;
 end;
 $$;
 

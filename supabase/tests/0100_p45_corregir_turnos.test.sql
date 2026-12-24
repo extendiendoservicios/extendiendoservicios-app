@@ -486,7 +486,7 @@ select is((select (v ->> 'moved_count')::int from r where k = 'cancel_h'), 2, 'd
 select ok((select released_at is not null and removed_at is null from public.assignments where id = 'f100a000-0000-0000-0000-00000000020f'), 'quien no se pasa queda libre y sigue viendo el turno cancelado (D-07)');
 select is((select count(*)::int from public.assignments where id in ('f100a000-0000-0000-0000-00000000020d', 'f100a000-0000-0000-0000-00000000020e') and removed_at is not null), 2, 'quienes se pasan quedan quitadas del original');
 select is((select status from public.shifts where id = 'f100a000-0000-0000-0000-00000000010d'), 'assigned'::public.shift_status, 'el destino existente quedó completo');
-select is((select count(*)::int from public.security_events where event_type = 'assignment_corrected' and details ->> 'via' = 'cancel_shift_with_moves'), 2, 'un evento de seguridad por persona pasada');
+select is((select count(*)::int from public.security_events where event_type = 'assignment_corrected' and details ->> 'via' = 'cancel_shift_with_moves' and details ->> 'shift_id' = 'f100a000-0000-0000-0000-00000000010c'), 2, 'un evento de seguridad por persona pasada');
 select is((select count(*)::int from public.shifts where shift_date = '2199-08-05' and client_id = 'f100a000-0000-0000-0000-000000000001' and status = 'assigned'), 1, 'se creó el turno nuevo');
 
 -- Todo o nada (D-06) ----------------------------------------------------------------------------------------------
