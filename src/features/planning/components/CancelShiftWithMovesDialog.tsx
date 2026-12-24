@@ -91,7 +91,10 @@ function Content({
   const [rows, setRows] = useState<Record<string, RowState>>({})
   const [reports, setReports] = useState<Record<string, RowReport>>({})
   const [reason, setReason] = useState('')
-  const [serverError, setServerError] = useState<string | null>(null)
+  const [serverError, setServerError] = useState<{
+    message: string
+    uncertain: boolean
+  } | null>(null)
 
   const people = peopleQuery.data?.assignments ?? []
   const today = todayInBuenosAires()
@@ -112,7 +115,9 @@ function Content({
   const allReady = moving.every((person) => reports[person.id]?.ready)
   const isPending = plainCancel.isPending || withMoves.isPending
   const trimmedReason = reason.trim()
-  const listReady = !peopleQuery.isLoading
+  // La lista tiene que haber cargado bien y no estar pidiéndose de nuevo: así no
+  // se confirma sin saber quiénes están asignados ni con datos viejos.
+  const listReady = peopleQuery.isSuccess && !peopleQuery.isFetching
   const canConfirm =
     trimmedReason.length > 0 && listReady && allReady && !isPending
 
@@ -141,10 +146,13 @@ function Content({
       onOpenChange(false)
       onCancelled?.()
     } catch (error) {
+      // Con un código del servidor (`hint`) la respuesta llegó y no se hizo
+      // nada. Sin código (red caída, sin respuesta) no se puede asegurar.
+      const answered = isApiError(error) && error.hint != null
       const message = isApiError(error)
         ? error.message
         : 'No pudimos cancelar el turno.'
-      setServerError(message)
+      setServerError({ message, uncertain: !answered })
       toast.error(message)
     }
   }
@@ -169,6 +177,25 @@ function Content({
 
         <div className="flex flex-col gap-4">
           {peopleQuery.isLoading && <Skeleton className="h-16" />}
+          {peopleQuery.isError && (
+            <Alert variant="crit" role="alert">
+              <AlertDescription>
+                <span>
+                  No pudimos cargar las personas asignadas. Sin esa lista no se
+                  puede cancelar el turno.
+                </span>{' '}
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => void peopleQuery.refetch()}
+                  disabled={peopleQuery.isFetching}
+                >
+                  Reintentar
+                </Button>
+              </AlertDescription>
+            </Alert>
+          )}
           {people.length > 0 && (
             <ul className="flex flex-col gap-3" aria-label="Personas asignadas">
               {people.map((person) => (
@@ -207,7 +234,10 @@ function Content({
           {serverError && (
             <Alert variant="crit" role="alert">
               <AlertDescription>
-                {serverError} No se canceló nada: lo que elegiste sigue acá.
+                {serverError.message}{' '}
+                {serverError.uncertain
+                  ? 'No recibimos respuesta, así que no podemos asegurar que no se haya cancelado: revisá el turno antes de reintentar. Lo que elegiste sigue acá.'
+                  : 'No se canceló nada: lo que elegiste sigue acá.'}
               </AlertDescription>
             </Alert>
           )}
@@ -297,8 +327,8 @@ function PersonRow({
       </div>
       {!isMove && alreadyClocked && (
         <p className="text-[12px] text-text-3">
-          {name} ya fichó en este turno: si la dejás libre, el fichaje queda en
-          el turno cancelado.
+          {name} ya fichó en este turno: si queda libre, el fichaje queda en el
+          turno cancelado.
         </p>
       )}
       {isMove && (

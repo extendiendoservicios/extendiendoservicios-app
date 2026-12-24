@@ -31,6 +31,10 @@ vi.mock('@/features/planning/correctionQueries', () => ({
   invalidateAfterCorrection: vi.fn(),
   useShiftPeopleToCancelQuery: () => ({
     isLoading: false,
+    isError: false,
+    isFetching: false,
+    isSuccess: true,
+    refetch: vi.fn(),
     data: { assignments: [] },
   }),
   useCancelShiftWithMovesMutation: () => ({

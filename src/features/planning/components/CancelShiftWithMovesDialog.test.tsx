@@ -7,15 +7,20 @@ import { CancelShiftWithMovesDialog } from './CancelShiftWithMovesDialog'
  * P45.2 (D-06): cancelar un turno decidiendo qué pasa con cada persona. Se
  * mockean las consultas, las mutaciones y el selector de destino.
  */
-const { state, plainMock, movesMock, toastMock } = vi.hoisted(() => ({
-  state: {
-    people: [] as object[],
-    loading: false,
-  },
-  plainMock: vi.fn(),
-  movesMock: vi.fn(),
-  toastMock: { success: vi.fn(), error: vi.fn() },
-}))
+const { state, plainMock, movesMock, toastMock, refetchMock } = vi.hoisted(
+  () => ({
+    state: {
+      people: [] as object[],
+      loading: false,
+      isError: false,
+      fetching: false,
+    },
+    plainMock: vi.fn(),
+    movesMock: vi.fn(),
+    refetchMock: vi.fn(),
+    toastMock: { success: vi.fn(), error: vi.fn() },
+  }),
+)
 
 vi.mock('sonner', () => ({ toast: toastMock }))
 vi.mock('@tanstack/react-query', async (importOriginal) => ({
@@ -29,6 +34,10 @@ vi.mock('../correctionQueries', () => ({
   invalidateAfterCorrection: vi.fn(),
   useShiftPeopleToCancelQuery: () => ({
     isLoading: state.loading,
+    isError: state.isError,
+    isFetching: state.fetching,
+    isSuccess: !state.loading && !state.isError,
+    refetch: refetchMock,
     data: { assignments: state.people },
   }),
   useCancelShiftWithMovesMutation: () => ({
@@ -126,6 +135,9 @@ function writeReason(text: string) {
 beforeEach(() => {
   state.people = []
   state.loading = false
+  state.isError = false
+  state.fetching = false
+  refetchMock.mockReset()
   plainMock.mockReset().mockResolvedValue(undefined)
   movesMock.mockReset().mockResolvedValue({ movedCount: 1 })
   toastMock.success.mockClear()
@@ -133,6 +145,45 @@ beforeEach(() => {
 })
 
 describe('CancelShiftWithMovesDialog', () => {
+  it('si falla la carga de personas avisa, ofrece reintentar y no deja confirmar', () => {
+    state.isError = true
+    renderDialog()
+    writeReason('Motivo')
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'No pudimos cargar las personas asignadas',
+    )
+    expect(
+      screen.getByRole('button', { name: 'Cancelar turno' }),
+    ).toBeDisabled()
+    fireEvent.click(screen.getByRole('button', { name: 'Reintentar' }))
+    expect(refetchMock).toHaveBeenCalled()
+  })
+
+  it('no deja confirmar mientras la lista se vuelve a pedir', () => {
+    state.fetching = true
+    renderDialog()
+    writeReason('Motivo')
+    expect(
+      screen.getByRole('button', { name: 'Cancelar turno' }),
+    ).toBeDisabled()
+  })
+
+  it('si no hubo respuesta del servidor pide revisar el turno antes de reintentar', async () => {
+    state.people = [person('a1', 'Ana')]
+    plainMock.mockRejectedValue(new Error('Failed to fetch'))
+    renderDialog()
+    writeReason('Motivo')
+    fireEvent.click(screen.getByRole('button', { name: 'Cancelar turno' }))
+    await waitFor(() =>
+      expect(screen.getByRole('alert')).toHaveTextContent(
+        'revisá el turno antes de reintentar',
+      ),
+    )
+    expect(screen.getByRole('alert')).not.toHaveTextContent(
+      'No se canceló nada',
+    )
+  })
+
   it('sin asignados cancela como hoy, con cancel_shift', async () => {
     const { onCancelled } = renderDialog()
     writeReason('El cliente suspendió')
@@ -238,7 +289,7 @@ describe('CancelShiftWithMovesDialog', () => {
     state.people = [person('a1', 'Ana', 'present')]
     renderDialog()
     expect(
-      screen.getByText(/ya fichó en este turno: si la dejás libre/),
+      screen.getByText(/ya fichó en este turno: si queda libre/),
     ).toBeInTheDocument()
   })
 })

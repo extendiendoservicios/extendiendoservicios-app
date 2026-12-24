@@ -252,7 +252,7 @@ function CorrectAssignmentContent({
               id={reasonId}
               value={reason}
               onChange={(event) => setReason(event.target.value)}
-              placeholder="Por ejemplo: la cargaron por error en este turno"
+              placeholder="Por ejemplo: se cargó por error en este turno"
               rows={3}
               disabled={mutation.isPending}
             />
