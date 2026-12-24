@@ -3199,3 +3199,46 @@ Una sola migración, `0099_p44_observaciones_14_dic.sql` (OS-01 a OS-06, D-01 a 
 - **`v_withdrawal_people`** (`security_invoker`, sobre `app.withdrawal_people()`): personas a las que se les puede registrar un retiro en nombre de ellas: `id`, `display_name`, `employee_number` (legajo) y `roles` (`empleado` / `coordinador`); activas con rol empleado o coordinador, igual que la validación de `register_withdrawal`; solo coordinador, dueño y administradores (el resto, cero filas).
 - **`resolve_supply_shortage(p_report_id, p_note)`**: ahora también el coordinador (el empleado sigue con `FORBIDDEN`).
 - **`register_withdrawal(p_lines, p_shift_id, p_site_id, p_note, p_person_id, p_shortage_report_id)`** (6 parámetros; se eliminó la de 5): el retiro en nombre de otra persona sigue en `p_person_id`. Lo carga la administración con `manage_stock` (opciones de administración, IS-35) o el coordinador (sus opciones: todos los turnos de hoy a +7 y todas las sedes activas); quien no es ninguno, `FORBIDDEN`. `recorded_by` es quien carga. `p_shortage_report_id` (coordinador, dueño o administrador; si no, `FORBIDDEN`) resuelve ese aviso en la misma transacción con la nota `Entregado: <cantidad × artículo>, ...` y devuelve la fila en la clave `shortage_report`; `SHORTAGE_NOT_FOUND`, `SHORTAGE_ALREADY_RESOLVED`. El error de stock insuficiente del coordinador no dice cuánto queda (D-22).
+
+## 0100 · Observaciones del 23 dic (P45.1)
+
+Una sola migración, `0100_p45_corregir_turnos_agenda_y_coordinador.sql` (OT-01, OT-02, OT-05; D-01 a D-17 y D-21 a D-24). Tests: `0100_p45_corregir_turnos`, `0100_p45_agenda_series`, `0100_p45_coordinador_empleados`; se actualizó `0002_enums` por el valor nuevo del enum.
+
+### Corregir turnos y asignaciones (OT-01)
+
+- Enum `security_event_type`: valor nuevo `assignment_corrected` (un evento por persona corregida; `details` con `action`, `via`, `reason`, ids de turno y de asignación, horas).
+- RPC públicas (todas `security definer`, exigen rol owner o admin):
+  - `correct_assignment(p_assignment_id, p_reason, p_target_shift_id default null, p_new_shift jsonb default null, p_raise_staff default false, p_check_in_at default null, p_check_out_at default null, p_cancel_original_if_empty default false) returns jsonb`. Exige `manage_attendance` (y `cancel_shifts` si cancela el original). Sin destino, quita a la persona del turno; con `p_target_shift_id` o `p_new_shift` (`client_id`, `site_id`, `shift_date`, `start_time`, `end_time`, `open_ended`, `required_staff`) la pasa a otro turno, existente o nuevo. El turno original puede estar finalizado.
+  - `correct_assignment_preview(p_assignment_id, p_target_shift_id, p_new_date, p_new_start, p_new_end, p_new_open_ended) returns jsonb` (`stable`, sin escribir): qué pasaría (quiénes quedan, historia que se queda en el original, choques, licencia, horas propuestas del destino).
+  - `cancel_shift_with_moves(p_shift_id, p_reason, p_moves jsonb default '[]') returns jsonb`: cancela un turno y pasa a cada persona indicada a otro turno en una sola transacción (todo o nada). Exige `cancel_shifts`; además `manage_attendance` solo si hay que cargar asistencia. `cancel_shift` queda como estaba.
+- Funciones internas de `app` (sin `execute` para `authenticated`): `lock_shifts`, `refresh_shift_status_after_removal`, `correction_target_kind`, `correction_proposed_times`, `correction_add_assignment`, `correction_record_attendance`, `cancel_shift_core`, `correct_assignment_core`.
+- Reglas: destino futuro ignora horarios y la licencia lo bloquea (`ON_LEAVE`); destino en curso ficha normalmente (se carga el inicio si hay horario fichado ese día o se pasa `p_check_in_at`); destino pasado carga asistencia de administración con motivo `Corrección: <motivo>` y la licencia solo avisa. Sin nadie, el original queda `scheduled`; con todos terminados, `completed`. La historia (fotos, tareas, stock, faltantes, supervisiones, calificaciones) se queda en el turno original; las calificaciones siguen contando.
+- Códigos de error: `REASON_REQUIRED`, `INVALID_TARGET`, `ASSIGNMENT_NOT_FOUND`, `SAME_SHIFT`, `FORBIDDEN`, `NEW_SHIFT_INVALID`, `NEW_SHIFT_INCOMPLETE`, `REQUIRED_STAFF_RANGE`, `SHIFT_DATE_TAKEN`, `SHIFT_NOT_FOUND`, `SHIFT_CANCELLED`, `EMPLOYEE_NOT_ACTIVE`, `ALREADY_ASSIGNED`, `SHIFT_FULL`, `ON_LEAVE`, `ASSIGNMENT_OVERLAP`, `AT_OUT_OF_RANGE`, `INVALID_TIME_RANGE`, `CLIENT_NOT_ACTIVE`, `SITE_NOT_ACTIVE`, `CANCEL_REASON_REQUIRED`, `SHIFT_COMPLETED`, `INVALID_MOVES`, `DUPLICATE_MOVE`.
+
+### Auditoría de asignaciones quitadas (D-03)
+
+Se revisaron todas las vistas y funciones que leen `assignments` y ahora una asignación quitada (`removed_at`) no suma en ningún cálculo nuevo. Cambiaron:
+
+- `v_assignments_board`: la quitada devuelve `worked_minutes = 0`, `minutes_late` y `minutes_early_leave` nulos y `has_outside_geo = false`; sigue exponiendo `removed_at` para que la pantalla la rotule.
+- `client_service_summary`: `done_shifts` exige `removed_at is null` en el `exists` de fichajes.
+- `set_assignment_notes`: rechaza una asignación quitada.
+- `app.supervised_assignment_ids`: agrega `removed_at is null`.
+
+Revisadas sin cambios (ya filtraban `removed_at`): `my_services_base`, `v_my_day`, `v_my_history`, `v_presence_today`, `v_supervisions_admin`, `v_my_supervisions`, `v_shifts_board`, `app.my_assignment_ids`, `app.auto_close_assignments`, `clients_worked_minutes`, `get_supervisor_shifts`, `supervisor_shifts_between`, `record_check_in`, `record_check_out`, `close_assignment`, `notify_*`, `admin_record_attendance`, `app.overlap_conflict`, `complete_shift_if_done`. Sin tocar a propósito, porque la historia debe conservarse: `shift_history`, `od_*`, los bloqueos de borrado, `update_shift_time` y `service_changes_run` (cuentan fichajes de quitadas), `correct_attendance_time`, `override_geo_validation`, `get_attendance_location`, `v_employee_ratings` y las políticas RLS de `assignments`.
+
+### Series de eventos de la Agenda (OT-02)
+
+- Tabla `agenda_series` (RLS habilitada sin políticas y `revoke all`: solo se toca por RPC): `owner_id`, `mode` (`weekly` o `days`), `starts_on`, `ends_on` (nulo = sin fin, solo `weekly`), `weekdays`, `weeks_of_month`, `custom_dates`, `include_holidays`, `template jsonb`, colores, `share_with`, `generated_until` y trazas.
+- `agenda_items.series_id` (FK `on delete set null`, índice `agenda_items_series_day_idx`). `v_agenda_items` y `get_agenda_month` se recrearon para traer `series_id`.
+- RPC (owner o admin): `preview_agenda_series(p_mode, p_start, p_end, p_weekdays, p_weeks_of_month, p_dates, p_include_holidays)`, `create_agenda_series(p_mode, p_start, p_end, p_weekdays, p_weeks_of_month, p_dates, p_include_holidays, p_fields, p_border_color, p_fill_color, p_from_item_id, p_share_with)`, `update_agenda_series_from(p_item_id, p_fields, p_border_color, p_fill_color)`, `delete_agenda_series_from(p_item_id)`, `get_agenda_series(p_series_id)`. «Solo este» usa `save_agenda_item` y `delete_agenda_item` de siempre.
+- Topes: 400 fechas por serie, 100 días sueltos, 24 meses con fin; una serie sin fin carga 12 meses y la tarea diaria `extend-agenda-series` (pg_cron, `20 6 * * *` UTC, tolerante si no hay `pg_cron`) llama a `app.extend_agenda_series(p_today)`: idempotente, solo agrega fechas posteriores a `generated_until`, no recrea las borradas ni extiende series cortadas, y saltea al autor inactivo.
+- Editar o borrar «este y los siguientes» toca solo las repeticiones pendientes; las resueltas o canceladas quedan. Borrar corta la serie con `ends_on` y la elimina si queda vacía. Los destinatarios del evento se heredan.
+- Códigos: `INVALID_SERIES_MODE`, `INVALID_DATES`, `INVALID_DATE`, `INVALID_WEEKDAYS`, `INVALID_WEEKS_OF_MONTH`, `SERIES_RANGE_INVALID`, `SERIES_RANGE_TOO_LONG`, `SERIES_TOO_MANY`, `SERIES_EMPTY`, `INVALID_COLOR`, `EMPTY_AGENDA_ITEM`, `AGENDA_ITEM_NOT_FOUND`, `AGENDA_ITEM_ALREADY_REPEATED`, `INVALID_AGENDA_KIND`, `FORBIDDEN`, `AGENDA_NOT_IN_SERIES`, `AGENDA_SHARE_INVALID_RECIPIENT`, `AGENDA_SERIES_NOT_FOUND`.
+
+### Empleados para el coordinador (OT-05)
+
+- `app.coordinator_visible_employee(uuid)`: empleado activo con rol `employee` o `supervisor` y sin rol de owner ni admin.
+- `get_coordinator_employees()` (rol `supervisor`) devuelve `profile_id`, `first_name`, `last_name`, `employee_number`, `avatar_path`, `is_coordinator`, ordenado por legajo. Sin DNI, teléfono ni domicilio.
+- `get_coordinator_employee_calendar(p_employee_id, p_from, p_to) returns jsonb` con `employee`, `assignments` (sin quitadas ni de turnos cancelados, con horario efectivo, cliente, color y sede) y `leaves` (con el motivo). Errores: `INVALID_DATE_RANGE`, `DATE_RANGE_TOO_LONG` (más de 62 días), `EMPLOYEE_NOT_FOUND`, `FORBIDDEN`.
+- No se abrió ninguna política RLS: el coordinador sigue sin leer `employees`, `employee_leaves`, turnos ajenos ni asignaciones ajenas (lo prueba `0100_p45_coordinador_empleados`).
+- Fotos: la política de Storage `avatars_select_own_or_admin` no deja al coordinador ver fotos ajenas, así que con `avatar_path` el listado no podría mostrarlas. Queda abierto como decisión (ver el informe de P45.1).
