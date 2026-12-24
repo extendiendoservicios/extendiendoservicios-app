@@ -23,6 +23,8 @@ export const settingsKeys = {
   ratingCriteria: () => [...settingsKeys.all, 'ratingCriteria'] as const,
   securityEvents: (filters: SecurityEventFilters) =>
     [...settingsKeys.all, 'securityEvents', filters] as const,
+  correctionShifts: (ids: string[]) =>
+    [...settingsKeys.all, 'correctionShifts', ids] as const,
 }
 
 // -------------------------------------------------------------------------
@@ -200,5 +202,20 @@ export function useSecurityEventsQuery(filters: SecurityEventFilters) {
   return useQuery({
     queryKey: settingsKeys.securityEvents(filters),
     queryFn: () => settingsApi.fetchSecurityEvents(filters),
+  })
+}
+
+/**
+ * P45.2c: turnos de origen y destino de las correcciones de la página, en una
+ * sola consulta. Si falla, la tabla sigue con el detalle de siempre.
+ */
+export function useCorrectionShiftsQuery(ids: string[]) {
+  const sorted = [...new Set(ids)].sort()
+  return useQuery({
+    queryKey: settingsKeys.correctionShifts(sorted),
+    queryFn: () => settingsApi.fetchCorrectionShiftRefs(sorted),
+    enabled: sorted.length > 0,
+    staleTime: 60_000,
+    retry: false,
   })
 }

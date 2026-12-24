@@ -52,3 +52,42 @@ export function canManageAssignmentsAfterStart(
 export function canManageTasks(actor: AssignmentsScreenActor): boolean {
   return isOwner(actor) || actor.roles.includes('admin')
 }
+
+/**
+ * P45.2 (D-01, D-08): «Corregir asignación» en un turno en curso, finalizado
+ * o cancelado. Dueño y administradores con «Gestionar asistencia»
+ * (`correct_assignment`); los coordinadores no corrigen. Es el mismo permiso
+ * que ya hacía falta para quitar gente después del inicio.
+ */
+export function canCorrectAssignments(actor: AssignmentsScreenActor): boolean {
+  return canManageAssignmentsAfterStart(actor)
+}
+
+/**
+ * P45.2 (D-01): en estos estados las acciones de hoy («Quitar») no alcanzan
+ * y la persona se corrige con «Corregir asignación». En un turno sin empezar
+ * siguen las acciones de siempre.
+ *
+ * P45.2c: un turno «sin cubrir» o «asignado» cuyo horario ya empezó (nadie
+ * fichó, así que nunca pasó a «en curso») también se corrige. `startsAt` es el
+ * instante de inicio que calcula el servidor con la hora de Argentina
+ * (`v_shifts_board.starts_at`), así que la comparación no depende de la zona
+ * del dispositivo. Sin `startsAt` se asume que no empezó.
+ */
+export function isCorrectionStatus(
+  status: string,
+  startsAt?: string | null,
+  now: Date = new Date(),
+): boolean {
+  if (
+    status === 'in_progress' ||
+    status === 'completed' ||
+    status === 'cancelled'
+  ) {
+    return true
+  }
+  if ((status === 'scheduled' || status === 'assigned') && startsAt) {
+    return now.getTime() >= new Date(startsAt).getTime()
+  }
+  return false
+}

@@ -11,6 +11,7 @@ import {
   type DataTablePagination,
 } from '@/components/DataTable'
 import { StatusBadge } from '@/components/status'
+import { Badge } from '@/components/ui/badge'
 import { certificateLabel } from '@/lib/absenceReasons'
 import { formatMinutes, formatTime } from '@/lib/format'
 import type { AttendanceBoardRow } from '@/api/attendance'
@@ -28,6 +29,7 @@ import {
   entryFranja,
   personSignerLabel,
   printRoleLabels,
+  REMOVED_ASSIGNMENT_LABEL,
   sumWorkdayMinutes,
   sumWorkedMinutes,
   type AttendanceDetailEntry,
@@ -282,25 +284,39 @@ function EmployeeAttendanceHistoryTab({
       sortUndefined: 'last',
       header: 'Horas trabajadas',
       meta: { card: 'meta', cardLabel: 'Horas trabajadas' },
-      cell: ({ row }) => (
-        <WorkedHoursCell
-          workedMinutes={row.original.row.workedMinutes}
-          plannedMinutes={row.original.row.plannedMinutes}
-          minutesEarlyLeave={row.original.row.minutesEarlyLeave}
-          checkInAt={row.original.row.checkInAt}
-          checkOutAt={row.original.row.checkOutAt}
-          displayStatus={row.original.row.displayStatus}
-        />
-      ),
+      cell: ({ row }) =>
+        row.original.row.removedAt != null ? (
+          <span className="text-text-3">No suma</span>
+        ) : (
+          <WorkedHoursCell
+            workedMinutes={row.original.row.workedMinutes}
+            plannedMinutes={row.original.row.plannedMinutes}
+            minutesEarlyLeave={row.original.row.minutesEarlyLeave}
+            checkInAt={row.original.row.checkInAt}
+            checkOutAt={row.original.row.checkOutAt}
+            displayStatus={row.original.row.displayStatus}
+          />
+        ),
     },
     {
       id: 'status',
       accessorFn: (row) => SORT_ACCESSORS.status(row),
       header: 'Estado',
       meta: { card: 'meta', cardLabel: 'Estado' },
-      cell: ({ row }) => (
-        <StatusBadge {...getAttendanceRowBadge(row.original.row)} />
-      ),
+      cell: ({ row }) =>
+        row.original.row.removedAt != null ? (
+          // P45 (D-03): asignación quitada en una corrección; conserva sus fichajes como historia.
+          <span className="flex flex-col items-start gap-1">
+            <Badge variant="neutral-strike">{REMOVED_ASSIGNMENT_LABEL}</Badge>
+            {row.original.row.removedReason?.trim() && (
+              <span className="text-[12px] text-text-3">
+                Motivo: {row.original.row.removedReason.trim()}
+              </span>
+            )}
+          </span>
+        ) : (
+          <StatusBadge {...getAttendanceRowBadge(row.original.row)} />
+        ),
     },
     {
       id: 'notice',

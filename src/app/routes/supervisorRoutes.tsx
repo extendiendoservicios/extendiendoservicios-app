@@ -80,6 +80,38 @@ export const supervisorRoutes: RouteObject[] = [
     },
   },
   {
+    // P45.4 (D-19): detalle de solo consulta de un turno de otro día. La fecha
+    // va en `?dia=`; el padre lógico es Próximos días.
+    path: 'proximos/:shiftId',
+    ...lazyPage(() => import('@/pages/sup/UpcomingShiftPage')),
+    handle: {
+      screenId: 'SUP-11',
+      title: 'Turno de otro día',
+      subtitle: 'Horario, sede y personal asignado',
+    },
+  },
+  {
+    // P45.5 (OT-05, D-21 a D-24): empleados activos y su calendario, de solo lectura.
+    path: 'empleados',
+    ...lazyPage(() => import('@/pages/sup/EmployeesPage')),
+    handle: {
+      screenId: 'SUP-12',
+      title: 'Empleados',
+      subtitle: 'Empleados activos y su calendario',
+      keepTabbar: true,
+      activeTab: '/sup/mas',
+    },
+  },
+  {
+    path: 'empleados/:profileId',
+    ...lazyPage(() => import('@/pages/sup/EmployeeCalendarPage')),
+    handle: {
+      screenId: 'SUP-13',
+      title: 'Calendario del empleado',
+      subtitle: 'Turnos, feriados y licencias del mes',
+    },
+  },
+  {
     path: 'historial',
     ...lazyPage(() => import('@/pages/sup/HistoryPage')),
     handle: {

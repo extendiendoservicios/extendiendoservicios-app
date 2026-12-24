@@ -1,6 +1,9 @@
 import { toast } from 'sonner'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
 import { isApiError } from '@/api/errors'
+import { useAuth } from '@/features/auth/AuthProvider'
+import { CancelShiftWithMovesDialog } from '@/features/planning/components/CancelShiftWithMovesDialog'
+import { canCorrectAssignments } from '@/features/planning/permissions'
 import { useCancelShiftMutation } from '@/features/shifts/queries'
 
 /**
@@ -10,6 +13,11 @@ import { useCancelShiftMutation } from '@/features/shifts/queries'
  * capacidad `cancel_shifts`. Mismo componente que va a reutilizar ADM-06
  * (F11) cuando exista: el motivo por el que vive en `src/features/shifts/`
  * y no en la página, tal como pide el encargo.
+ *
+ * P45.2 (D-06): quien puede corregir asignaciones (dueño y administradores con
+ * «Gestionar asistencia») ve además a las personas asignadas y decide si
+ * quedan libres o pasan a otro turno; el resto cancela como siempre. Las props
+ * no cambian.
  */
 interface CancelShiftDialogProps {
   shiftId: string
@@ -25,7 +33,20 @@ interface CancelShiftDialogProps {
   warning?: string
 }
 
-function CancelShiftDialog({
+function CancelShiftDialog(props: CancelShiftDialogProps) {
+  const auth = useAuth()
+  if (
+    canCorrectAssignments({
+      roles: auth.roles,
+      capabilities: auth.capabilities,
+    })
+  ) {
+    return <CancelShiftWithMovesDialog {...props} />
+  }
+  return <PlainCancelShiftDialog {...props} />
+}
+
+function PlainCancelShiftDialog({
   shiftId,
   shiftDate,
   open,

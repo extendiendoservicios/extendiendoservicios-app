@@ -18,13 +18,16 @@ import {
   agendaForbiddenText,
   isAgendaAuthor,
 } from '../agendaShare'
+import { seriesDeleteToast } from '../agendaSeries'
 import {
   useDeleteAgendaItemMutation,
+  useDeleteAgendaSeriesFromMutation,
   useDuplicateAgendaItemMutation,
   useUnshareAgendaItemMutation,
 } from '../queries'
 import { AgendaShareDialog } from './AgendaShareDialog'
 import { AgendaIconButton } from './AgendaIconButton'
+import { AgendaSeriesScopeDialog } from './AgendaSeriesScopeDialog'
 
 function errorText(error: unknown, fallback: string): string {
   return isApiError(error) ? error.message : fallback
@@ -59,22 +62,24 @@ function useAgendaRemoveLabel(item: AgendaItem): string {
   return isAgendaAuthor(item, userId) ? 'Eliminar' : 'Quitar de mi agenda'
 }
 
+interface DeleteDialogProps {
+  item: AgendaItem
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  onDeleted?: () => void
+}
+
 /**
  * Diálogo de confirmación de «Eliminar» (AG-14), controlado desde afuera. El
  * autor borra para todos (y se avisa si está compartido); un destinatario solo
  * se lo saca de su pizarra y los demás lo siguen viendo (AP-12).
  */
-function AgendaDeleteDialog({
+function PlainDeleteDialog({
   item,
   open,
   onOpenChange,
   onDeleted,
-}: {
-  item: AgendaItem
-  open: boolean
-  onOpenChange: (open: boolean) => void
-  onDeleted?: () => void
-}) {
+}: DeleteDialogProps) {
   const { userId } = useAuth()
   const isAuthor = isAgendaAuthor(item, userId)
   const remove = useDeleteAgendaItemMutation()
@@ -143,6 +148,73 @@ function AgendaDeleteDialog({
         </DialogFooter>
       </DialogContent>
     </Dialog>
+  )
+}
+
+/**
+ * Eliminar un evento que se repite, para su autor (P45, D-15): «Solo este» o
+ * «Este y los siguientes» (no borra los resueltos ni los cancelados).
+ */
+function SeriesDeleteDialog({
+  item,
+  open,
+  onOpenChange,
+  onDeleted,
+}: DeleteDialogProps) {
+  const removeOne = useDeleteAgendaItemMutation()
+  const removeFollowing = useDeleteAgendaSeriesFromMutation()
+
+  function done(message: string) {
+    onOpenChange(false)
+    toast.success(message)
+    onDeleted?.()
+  }
+
+  function fail(error: unknown) {
+    toast.error(
+      agendaForbiddenText(error, AGENDA_FORBIDDEN_DELETE_TEXT) ??
+        errorText(error, 'No pudimos eliminarlo.'),
+    )
+  }
+
+  return (
+    <AgendaSeriesScopeDialog
+      open={open}
+      onOpenChange={onOpenChange}
+      title="¿Eliminar este evento que se repite?"
+      description="Se borra de forma definitiva y no se puede deshacer. «Este y los siguientes» no borra los que ya están resueltos o cancelados."
+      oneLabel="Solo este"
+      followingLabel="Este y los siguientes"
+      destructive
+      pending={removeOne.isPending || removeFollowing.isPending}
+      onChoose={(scope) => {
+        if (scope === 'one') {
+          removeOne.mutate(item.id, {
+            onSuccess: () => done('Lo eliminamos.'),
+            onError: fail,
+          })
+          return
+        }
+        removeFollowing.mutate(item.id, {
+          onSuccess: (result) =>
+            done(seriesDeleteToast(result.deleted, result.kept)),
+          onError: fail,
+        })
+      }}
+    />
+  )
+}
+
+/**
+ * «Eliminar» de un evento: con serie y siendo el autor pregunta «Solo este» o
+ * «Este y los siguientes»; en el resto, la confirmación de siempre.
+ */
+function AgendaDeleteDialog(props: DeleteDialogProps) {
+  const { userId } = useAuth()
+  return props.item.seriesId && isAgendaAuthor(props.item, userId) ? (
+    <SeriesDeleteDialog {...props} />
+  ) : (
+    <PlainDeleteDialog {...props} />
   )
 }
 

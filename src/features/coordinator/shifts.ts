@@ -231,3 +231,21 @@ export function takeSupervisionBlock(
   }
   return null
 }
+
+/**
+ * P45.4 (D-20): cuántos lugares faltan cubrir en el turno (`requiredStaff`
+ * menos los empleados asignados). 0 si no hay dato o si ya está completo.
+ */
+export function missingStaff(shift: TodayShift): number {
+  if (shift.requiredStaff == null) return 0
+  return Math.max(0, shift.requiredStaff - shift.assignedEmployees.length)
+}
+
+/** «Falta cubrir 1 lugar» / «Faltan cubrir 2 lugares»; `null` si no falta nadie. */
+export function missingStaffLabel(shift: TodayShift): string | null {
+  const missing = missingStaff(shift)
+  if (missing === 0) return null
+  return missing === 1
+    ? 'Falta cubrir 1 lugar'
+    : `Faltan cubrir ${missing} lugares`
+}

@@ -7,6 +7,19 @@ y este proyecto sigue [Versionado Semántico](https://semver.org/lang/es/) (ADR-
 
 ## [Sin publicar]
 
+## [0.43.0] - 2026-12-24
+
+Corrección de turnos, Agenda con repetición, reintento de ubicación y empleados para el coordinador (P45). Migración 0100.
+
+### Agregado
+
+- Turnos: «Corregir asignación» en turnos en curso, finalizados, cancelados o ya pasados sin fichar. Quita a la persona o la pasa a otro turno, existente o nuevo, con motivo. Lo anterior queda como historia y no suma horas.
+- Cancelar un turno permite decidir qué pasa con cada persona: queda libre o pasa a otro turno.
+- Eventos de seguridad: «Asignación corregida», con el turno de origen, el de destino, las horas y el motivo.
+- Agenda: repetir eventos por semana o en días sueltos, con o sin fecha de fin, y editar o eliminar «Solo este» o «Este y los siguientes».
+- Fichaje y jornada: reintento cuando la ubicación falla o es poco precisa.
+- Coordinador: detalle de los turnos de Próximos días, y «Empleados» en «Más», con el listado de activos y el calendario de cada persona, de solo lectura.
+
 ## [0.42.0] - 2026-12-14
 
 Notas de la Agenda con fechas, horario y estados; imágenes y video de YouTube en avisos y anuncios; el coordinador resuelve y entrega los avisos de faltante de insumos (P44). Migración 0099.

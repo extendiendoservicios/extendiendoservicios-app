@@ -6,6 +6,7 @@ import {
   buildAttendanceSheet,
   personSignerLabel,
   printableEntries,
+  removedAssignmentText,
   sumWorkedMinutes,
 } from './detailSheet'
 
@@ -399,5 +400,49 @@ describe('OF-22: cierre automático en la hoja', () => {
       services(sheet).rows.some((row) => String(row.end).endsWith('*')),
     ).toBe(false)
     expect(sheet.notes).toEqual([])
+  })
+})
+
+describe('asignaciones quitadas con fichajes (P45, D-03)', () => {
+  const removed = () =>
+    makeAssignment({
+      id: 'q1',
+      shiftDate: '2026-09-29',
+      checkInAt: at('08:01'),
+      checkOutAt: at('12:00'),
+      workedMinutes: 239,
+      removedAt: at('13:00'),
+      removedReason: 'La cargaron en el cliente equivocado',
+    })
+
+  it('no suman horas', () => {
+    const entries = buildAttendanceEntries([
+      worked('a1', '2026-09-28', 238),
+      removed(),
+    ])
+    expect(entries).toHaveLength(2)
+    expect(sumWorkedMinutes(entries)).toBe(238)
+  })
+
+  it('no entran en la planilla impresa', () => {
+    const entries = buildAttendanceEntries([
+      worked('a1', '2026-09-28', 238),
+      removed(),
+    ])
+    expect(printableEntries(entries, NOW).map((entry) => entry.key)).toEqual([
+      'service-a1',
+    ])
+  })
+
+  it('se rotulan «Quitado del turno» con el motivo', () => {
+    expect(removedAssignmentText(removed())).toBe(
+      'Quitado del turno: La cargaron en el cliente equivocado',
+    )
+    expect(
+      removedAssignmentText({ removedAt: at('13:00'), removedReason: null }),
+    ).toBe('Quitado del turno')
+    expect(
+      removedAssignmentText({ removedAt: null, removedReason: null }),
+    ).toBeNull()
   })
 })

@@ -32,6 +32,7 @@ export function makeAgendaItem(
     borderColor: null,
     fillColor: null,
     clientId: null,
+    seriesId: null,
     ownerId: 'u1',
     ownerName: 'Yo',
     sharedWith: [],
