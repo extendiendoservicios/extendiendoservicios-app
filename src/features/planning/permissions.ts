@@ -52,3 +52,24 @@ export function canManageAssignmentsAfterStart(
 export function canManageTasks(actor: AssignmentsScreenActor): boolean {
   return isOwner(actor) || actor.roles.includes('admin')
 }
+
+/**
+ * P45.2 (D-01, D-08): «Corregir asignación» en un turno en curso, finalizado
+ * o cancelado. Dueño y administradores con «Gestionar asistencia»
+ * (`correct_assignment`); los coordinadores no corrigen. Es el mismo permiso
+ * que ya hacía falta para quitar gente después del inicio.
+ */
+export function canCorrectAssignments(actor: AssignmentsScreenActor): boolean {
+  return canManageAssignmentsAfterStart(actor)
+}
+
+/**
+ * P45.2 (D-01): en estos estados las acciones de hoy («Quitar») no alcanzan
+ * y la persona se corrige con «Corregir asignación». En un turno sin empezar
+ * siguen las acciones de siempre.
+ */
+export function isCorrectionStatus(status: string): boolean {
+  return (
+    status === 'in_progress' || status === 'completed' || status === 'cancelled'
+  )
+}

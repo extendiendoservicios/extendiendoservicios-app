@@ -27,6 +27,17 @@ vi.mock('@/features/shifts/queries', () => ({
 vi.mock('@/features/planning/queries', () => ({
   planningKeys: { all: ['planning'] },
 }))
+vi.mock('@/features/planning/correctionQueries', () => ({
+  invalidateAfterCorrection: vi.fn(),
+  useShiftPeopleToCancelQuery: () => ({
+    isLoading: false,
+    data: { assignments: [] },
+  }),
+  useCancelShiftWithMovesMutation: () => ({
+    mutateAsync: vi.fn(),
+    isPending: false,
+  }),
+}))
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 
 function renderAction(status: string) {

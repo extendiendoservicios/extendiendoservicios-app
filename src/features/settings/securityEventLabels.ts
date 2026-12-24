@@ -1,4 +1,5 @@
 import type { SecurityEventType } from '@/api/settings'
+import { formatTime } from '@/lib/format'
 
 /**
  * Etiquetas en español de `security_event_type` (ADM-31, USERS-016).
@@ -60,6 +61,7 @@ export const SECURITY_EVENT_TYPES: SecurityEventType[] = [
   'credentials_viewed',
   'password_changed_by_user',
   'record_deleted',
+  'assignment_corrected',
 ]
 
 /** Etiquetas de la entidad que dejó un `record_deleted` (P27.7, OD-23). */
@@ -82,6 +84,9 @@ export function describeSecurityEventDetail(event: {
   eventType: SecurityEventType
   details: Record<string, unknown> | null
 }): string | null {
+  if (event.eventType === 'assignment_corrected' && event.details) {
+    return describeAssignmentCorrection(event.details)
+  }
   if (event.eventType !== 'record_deleted' || !event.details) {
     return null
   }
@@ -111,4 +116,55 @@ export function describeSecurityEventDetail(event: {
       .join(' · ')
   }
   return base
+}
+
+/** Hora de un instante ISO en hora de Argentina, o `null` si no es una fecha válida. */
+function correctionTime(value: unknown): string | null {
+  if (typeof value !== 'string' || Number.isNaN(Date.parse(value))) {
+    return null
+  }
+  return formatTime(value)
+}
+
+/**
+ * P45.2 (D-09): texto del detalle de «Asignación corregida». La persona ya
+ * figura en la columna «Objetivo»; acá va qué se hizo, las horas (siempre en
+ * hora de Argentina) y el motivo.
+ */
+export function describeAssignmentCorrection(
+  details: Record<string, unknown>,
+): string {
+  const parts: string[] = []
+  const action = details.action
+  const targetKind = details.target_kind
+  if (action === 'move') {
+    const destination = details.target_created
+      ? 'Pasó a un turno nuevo'
+      : 'Pasó a otro turno'
+    parts.push(
+      targetKind === 'past' ? `${destination} (ya realizado)` : destination,
+    )
+  } else if (action === 'remove') {
+    parts.push('Quitó del turno')
+  }
+  const oldIn = correctionTime(details.old_check_in_at)
+  const oldOut = correctionTime(details.old_check_out_at)
+  if (oldIn) {
+    parts.push(`Fichaba ${oldIn}${oldOut ? ` a ${oldOut}` : ' (sin salida)'}`)
+  }
+  const newIn = correctionTime(details.new_check_in_at)
+  const newOut = correctionTime(details.new_check_out_at)
+  if (newIn) {
+    parts.push(`Horas cargadas ${newIn}${newOut ? ` a ${newOut}` : ''}`)
+  }
+  if (details.raised_required_staff === true) {
+    parts.push('Se aumentó la dotación del destino')
+  }
+  if (details.via === 'cancel_shift_with_moves') {
+    parts.push('Al cancelar el turno')
+  }
+  if (typeof details.reason === 'string' && details.reason.trim() !== '') {
+    parts.push(`Motivo: ${details.reason.trim()}`)
+  }
+  return parts.join(' · ')
 }
