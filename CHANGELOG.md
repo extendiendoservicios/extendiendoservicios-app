@@ -7,6 +7,8 @@ y este proyecto sigue [Versionado Semántico](https://semver.org/lang/es/) (ADR-
 
 ## [Sin publicar]
 
+## [0.43.0] - 2026-12-24
+
 Corrección de turnos, Agenda con repetición, reintento de ubicación y empleados para el coordinador (P45). Migración 0100.
 
 ### Agregado
