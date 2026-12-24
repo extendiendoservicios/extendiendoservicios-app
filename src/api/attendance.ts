@@ -311,6 +311,8 @@ export interface AttendanceBoardRow {
   workedMinutes: number | null
   /** Asignación quitada del turno (el historial de un empleado las incluye): no cuenta como inasistencia. */
   removedAt?: string | null
+  /** P45 (D-03): motivo con el que se quitó la asignación (corrección); `null` si no se quitó. */
+  removedReason?: string | null
   /** AJ2-15: observación del turno, solo si tiene tildado «mostrar en la impresión» (null para quien no es administración). Va a la planilla impresa. */
   shiftObservation?: string | null
   /** B1: validación del fichaje de inicio; `null` si no hay inicio. Opcional para no romper los datos de prueba anteriores. */
@@ -342,7 +344,7 @@ const ATTENDANCE_BOARD_SELECT = `
   minutes_late, minutes_early_leave,
   last_notice_kind, last_notice_minutes_late, last_notice_reason_code, last_notice_reason_text,
   last_notice_reported_by, last_notice_source, last_notice_at,
-  last_notice_estimated_arrival_at, last_notice_has_certificate, planned_minutes, worked_minutes, removed_at, shift_observation,
+  last_notice_estimated_arrival_at, last_notice_has_certificate, planned_minutes, worked_minutes, removed_at, removed_reason, shift_observation,
   check_in_record_id, check_in_geo_status, check_in_geo_reason, check_in_distance_m, check_in_geofence_radius_m,
   check_in_accuracy_m, check_in_outside_reason, check_in_geo_overridden, check_in_time_corrected,
   check_out_record_id, check_out_geo_status, check_out_geo_reason, check_out_distance_m, check_out_geofence_radius_m,
@@ -391,6 +393,7 @@ interface AttendanceBoardRawRow {
   planned_minutes: number | null
   worked_minutes: number | null
   removed_at: string | null
+  removed_reason: string | null
   shift_observation: string | null
   check_in_record_id: string | null
   check_in_geo_status: GeoStatus | null
@@ -489,6 +492,7 @@ function mapAttendanceBoardRow(row: AttendanceBoardRawRow): AttendanceBoardRow {
     plannedMinutes: row.planned_minutes,
     workedMinutes: row.worked_minutes,
     removedAt: row.removed_at,
+    removedReason: row.removed_reason,
     shiftObservation: row.shift_observation,
     checkInGeo: mapBoardAttendanceGeo(
       row.check_in_record_id,

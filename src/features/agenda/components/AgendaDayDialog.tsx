@@ -26,7 +26,7 @@ function AgendaDayDialog({
 }: AgendaDayDialogProps) {
   return (
     <Dialog open={date !== null} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-2xl">
+      <DialogContent className="max-h-[90dvh] grid-cols-[minmax(0,1fr)] overflow-y-auto sm:max-w-2xl">
         {date && (
           <AgendaDayContent
             key={date}

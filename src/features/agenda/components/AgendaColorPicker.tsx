@@ -1,4 +1,4 @@
-import { useId } from 'react'
+import { useId, useState } from 'react'
 import { Check, Palette } from 'lucide-react'
 import { cn } from 'cn'
 import { Button } from '@/components/ui/button'
@@ -6,6 +6,7 @@ import {
   Dialog,
   DialogContent,
   DialogDescription,
+  DialogFooter,
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
@@ -201,6 +202,10 @@ function AgendaColorPicker({
 /**
  * Los mismos colores en un diálogo que se abre desde afuera (por ejemplo desde
  * un menú ⋮, donde no hay un botón al que anclar el popover).
+ *
+ * Con `deferred` (eventos que se repiten, P45) no se guarda al elegir: los
+ * colores quedan en borrador y recién «Continuar» llama a `onChange`, así la
+ * pantalla puede preguntar «Solo este» o «Este y los siguientes» una sola vez.
  */
 function AgendaColorDialog({
   open,
@@ -208,23 +213,63 @@ function AgendaColorDialog({
   value,
   onChange,
   title = 'Colores',
+  deferred = false,
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
   value: AgendaColorValue
   onChange: (value: AgendaColorValue) => void
   title?: string
+  deferred?: boolean
 }) {
+  const [draft, setDraft] = useState<AgendaColorValue | null>(null)
+  const current = deferred ? (draft ?? value) : value
+
+  function handleOpenChange(next: boolean) {
+    if (!next) {
+      setDraft(null)
+    }
+    onOpenChange(next)
+  }
+
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogContent className="flex flex-col gap-4 sm:max-w-sm">
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
           <DialogDescription>
-            Elegí el borde y el relleno. Se guardan al elegirlos.
+            {deferred
+              ? 'Elegí el borde y el relleno y tocá «Continuar».'
+              : 'Elegí el borde y el relleno. Se guardan al elegirlos.'}
           </DialogDescription>
         </DialogHeader>
-        <AgendaColorPanel value={value} onChange={onChange} />
+        <AgendaColorPanel
+          value={current}
+          onChange={deferred ? setDraft : onChange}
+        />
+        {deferred && (
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="ghost"
+              onClick={() => handleOpenChange(false)}
+            >
+              Cancelar
+            </Button>
+            <Button
+              type="button"
+              disabled={draft === null}
+              onClick={() => {
+                if (draft) {
+                  onChange(draft)
+                }
+                handleOpenChange(false)
+              }}
+            >
+              Continuar
+            </Button>
+          </DialogFooter>
+        )}
       </DialogContent>
     </Dialog>
   )

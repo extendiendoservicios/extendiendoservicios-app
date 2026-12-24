@@ -19,6 +19,11 @@ import type { GeoFix } from './geoEvaluate'
  * - `ready`: la mejor precisión ya es `<= targetAccuracyM`;
  * - `denied`: la persona negó el permiso;
  * - `unavailable`: sin API, sin señal o el sensor falló y no hay ninguna lectura.
+ *
+ * Reintento automático (P45.4, D-18): si la búsqueda falla por falta de señal
+ * (código 2) o por tiempo (3), el hook vuelve a pedir solo mientras la
+ * pantalla está abierta, con espera creciente, y también al volver a primer
+ * plano o recuperar la conexión. Con el permiso negado no reintenta.
  */
 export type LivePositionState =
   'idle' | 'waiting' | 'improving' | 'ready' | 'denied' | 'unavailable'
@@ -69,6 +74,10 @@ export interface LivePositionResult {
 /** Si en este tiempo no llegó ninguna lectura de alta precisión, se pide también una de baja (D-14). */
 export const LOW_ACCURACY_FALLBACK_MS = 8_000
 
+/** D-18: primera espera del reintento automático y tope de la espera creciente. */
+export const AUTO_RETRY_BASE_MS = 10_000
+export const AUTO_RETRY_MAX_MS = 60_000
+
 const TICK_MS = 1000
 
 export function useLivePosition(
@@ -103,8 +112,20 @@ export function useLivePosition(
     let watchId: number | null = null
     let gotReading = false
     let denied = false
+    let disposed = false
+    // D-18: último error recuperable (2 o 3) mientras la búsqueda siga fallando.
+    let failing = false
+    let retryCount = 0
+    let retryTimer: ReturnType<typeof setTimeout> | null = null
+    const clearRetry = () => {
+      if (retryTimer !== null) clearTimeout(retryTimer)
+      retryTimer = null
+    }
     const onReading = (pos: GeolocationPosition) => {
       gotReading = true
+      failing = false
+      retryCount = 0
+      clearRetry()
       const reading: LivePosition = {
         lat: pos.coords.latitude,
         lng: pos.coords.longitude,
@@ -122,27 +143,40 @@ export function useLivePosition(
       // 1 = PERMISSION_DENIED; 2 = POSITION_UNAVAILABLE; 3 = TIMEOUT.
       const code: 1 | 2 | 3 =
         error.code === 1 || error.code === 3 ? error.code : 2
-      if (code === 1) denied = true
+      if (code === 1) {
+        denied = true
+        failing = false
+        clearRetry()
+      } else if (!denied) {
+        failing = true
+        scheduleRetry()
+      }
       // Un «sin permiso» no lo pisa un error posterior del respaldo.
       setErrorCode(denied ? 1 : code)
       setFailure(denied ? 'denied' : 'unavailable')
     }
-    try {
-      watchId = geolocation.watchPosition(onReading, onError, {
-        enableHighAccuracy: true,
-        maximumAge: 0,
-        timeout: 20_000,
-      })
-    } catch {
-      watchId = null
-      queueMicrotask(() => {
-        setFailure('unavailable')
-        setErrorCode(2)
-      })
+    const startWatch = () => {
+      if (watchId !== null) {
+        geolocation.clearWatch(watchId)
+        watchId = null
+      }
+      try {
+        watchId = geolocation.watchPosition(onReading, onError, {
+          enableHighAccuracy: true,
+          maximumAge: 0,
+          timeout: 20_000,
+        })
+      } catch {
+        watchId = null
+        queueMicrotask(() => {
+          if (disposed) return
+          setFailure('unavailable')
+          setErrorCode(2)
+        })
+      }
     }
-    // Respaldo de baja precisión (D-14): si en ~8 s no llegó nada, se pide
-    // además una lectura con `enableHighAccuracy: false` (Wi-Fi o antenas).
-    const fallback = setTimeout(() => {
+    // Respaldo de baja precisión (D-14): `enableHighAccuracy: false` (Wi-Fi o antenas).
+    const tryLowAccuracy = () => {
       if (gotReading || denied) return
       if (typeof geolocation.getCurrentPosition !== 'function') return
       try {
@@ -154,7 +188,42 @@ export function useLivePosition(
       } catch {
         // Sin respaldo: sigue la búsqueda de alta precisión.
       }
-    }, LOW_ACCURACY_FALLBACK_MS)
+    }
+    // D-18: reintento automático con espera creciente (10 s, 20 s, 40 s, tope
+    // 60 s) para no gastar batería. No toca el estado ya mostrado: una lectura
+    // buena no se pierde y los avisos no parpadean. Con la pantalla en segundo
+    // plano no corre: se retoma al volver (`resume`).
+    const restart = () => {
+      if (disposed || denied) return
+      startWatch()
+      tryLowAccuracy()
+    }
+    function scheduleRetry() {
+      if (denied || retryTimer !== null) return
+      const delay = Math.min(
+        AUTO_RETRY_BASE_MS * 2 ** retryCount,
+        AUTO_RETRY_MAX_MS,
+      )
+      retryCount += 1
+      retryTimer = setTimeout(() => {
+        retryTimer = null
+        if (typeof document !== 'undefined' && document.hidden) return
+        restart()
+      }, delay)
+    }
+    // Al volver a primer plano o recuperar la conexión, si la búsqueda venía
+    // fallando se reintenta enseguida y la espera vuelve a empezar.
+    const resume = () => {
+      if (!failing || denied) return
+      if (typeof document !== 'undefined' && document.hidden) return
+      clearRetry()
+      retryCount = 0
+      restart()
+    }
+    startWatch()
+    const fallback = setTimeout(tryLowAccuracy, LOW_ACCURACY_FALLBACK_MS)
+    document.addEventListener('visibilitychange', resume)
+    window.addEventListener('online', resume)
     // Reloj de `elapsedMs` y de la cuenta regresiva de la espera.
     const tick = setInterval(() => {
       const t = Date.now()
@@ -163,8 +232,12 @@ export function useLivePosition(
     }, TICK_MS)
 
     return () => {
+      disposed = true
       clearInterval(tick)
       clearTimeout(fallback)
+      clearRetry()
+      document.removeEventListener('visibilitychange', resume)
+      window.removeEventListener('online', resume)
       if (watchId !== null) geolocation.clearWatch(watchId)
       setBest(null)
       setLatest(null)

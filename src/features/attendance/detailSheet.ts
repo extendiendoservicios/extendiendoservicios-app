@@ -63,6 +63,22 @@ export function buildAttendanceEntries(
   )
 }
 
+/** P45 (D-03): rótulo de una asignación quitada del turno (corrección). */
+export const REMOVED_ASSIGNMENT_LABEL = 'Quitado del turno'
+
+/** «Quitado del turno: motivo», o `null` si la asignación sigue vigente. */
+export function removedAssignmentText(
+  row: Pick<AttendanceBoardRow, 'removedAt' | 'removedReason'>,
+): string | null {
+  if (row.removedAt == null) {
+    return null
+  }
+  const reason = row.removedReason?.trim()
+  return reason
+    ? `${REMOVED_ASSIGNMENT_LABEL}: ${reason}`
+    : REMOVED_ASSIGNMENT_LABEL
+}
+
 export function entryWorkedMinutes(
   entry: AttendanceDetailEntry,
 ): number | null {
@@ -82,8 +98,11 @@ export function entryCheckOut(entry: AttendanceDetailEntry): string | null {
  * todas las filas (los turnos sin fin registrado no suman).
  */
 export function sumWorkedMinutes(entries: AttendanceDetailEntry[]): number {
+  // P45 (D-03): una asignación quitada con fichajes no suma horas.
   return entries.reduce(
-    (total, entry) => total + (entryWorkedMinutes(entry) ?? 0),
+    (total, entry) =>
+      total +
+      (entry.row.removedAt != null ? 0 : (entryWorkedMinutes(entry) ?? 0)),
     0,
   )
 }
@@ -267,8 +286,11 @@ export function printableEntries(
   entries: AttendanceDetailEntry[],
   now: Date = new Date(),
 ): AttendanceDetailEntry[] {
+  // P45 (D-03): una asignación quitada (aunque conserve fichajes) no va en la planilla.
   return entries.filter(
-    (entry) => entryCheckIn(entry) != null || isAbsenceEntry(entry, now),
+    (entry) =>
+      entry.row.removedAt == null &&
+      (entryCheckIn(entry) != null || isAbsenceEntry(entry, now)),
   )
 }
 

@@ -230,7 +230,7 @@ describe('WorkdayBar: posición y consentimiento (CJ-20, CJ-21)', () => {
   it('sin consentimiento aceptado registra igual, sin coordenadas', async () => {
     mockCommonHooks({ consent: 'declined' })
     const mutateAsync = mockWorkday(null)
-    const position = vi.spyOn(geolocationModule, 'getCurrentPositionSafe')
+    const position = vi.spyOn(geolocationModule, 'searchPositionWithFallback')
     renderBar()
 
     fireEvent.click(screen.getByRole('button', { name: 'Iniciar jornada' }))
@@ -249,9 +249,10 @@ describe('WorkdayBar: posición y consentimiento (CJ-20, CJ-21)', () => {
     mockCommonHooks({ consent: 'granted' })
     const mutateAsync = mockWorkday(null)
     const coords = { lat: -34.47, lng: -58.5, accuracyM: 10 }
-    vi.spyOn(geolocationModule, 'getCurrentPositionSafe').mockResolvedValue(
-      coords,
-    )
+    vi.spyOn(geolocationModule, 'searchPositionWithFallback').mockReturnValue({
+      promise: Promise.resolve(coords),
+      skip: vi.fn(),
+    })
     renderBar()
 
     fireEvent.click(screen.getByRole('button', { name: 'Iniciar jornada' }))
@@ -268,9 +269,10 @@ describe('WorkdayBar: posición y consentimiento (CJ-20, CJ-21)', () => {
   it('con consentimiento pero sin señal (la posición no llega) registra igual sin coordenadas', async () => {
     mockCommonHooks({ consent: 'granted' })
     const mutateAsync = mockWorkday(makeWorkday())
-    vi.spyOn(geolocationModule, 'getCurrentPositionSafe').mockResolvedValue(
-      null,
-    )
+    vi.spyOn(geolocationModule, 'searchPositionWithFallback').mockReturnValue({
+      promise: Promise.resolve(null),
+      skip: vi.fn(),
+    })
     renderBar()
 
     fireEvent.click(screen.getByRole('button', { name: 'Finalizar jornada' }))
@@ -399,6 +401,58 @@ describe('WorkdayBar: pausa y errores', () => {
         'Tenés licencia hoy: no podés iniciar la jornada.',
       ),
     ).toBeInTheDocument()
+    expect(mutateAsync).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('WorkdayBar: búsqueda con «Registrar sin esperar» (P45.4, D-18a)', () => {
+  it('muestra «Buscando tu ubicación…» y, al tocar «Registrar sin esperar», registra con lo que haya', async () => {
+    mockCommonHooks({ consent: 'granted' })
+    const mutateAsync = mockWorkday(null)
+    let resolveSearch: (value: null) => void = () => undefined
+    const skip = vi.fn(() => resolveSearch(null))
+    vi.spyOn(geolocationModule, 'searchPositionWithFallback').mockReturnValue({
+      promise: new Promise((resolve) => {
+        resolveSearch = resolve
+      }),
+      skip,
+    })
+    renderBar()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Iniciar jornada' }))
+    expect(
+      await screen.findByText('Buscando tu ubicación…'),
+    ).toBeInTheDocument()
+    expect(mutateAsync).not.toHaveBeenCalled()
+
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Registrar sin esperar' }),
+    )
+    expect(skip).toHaveBeenCalledTimes(1)
+    await waitFor(() =>
+      expect(mutateAsync).toHaveBeenCalledWith({
+        action: 'start',
+        coords: null,
+        reason: null,
+      }),
+    )
+    expect(screen.queryByText('Buscando tu ubicación…')).not.toBeInTheDocument()
+  })
+
+  it('un doble toque no registra dos veces', async () => {
+    mockCommonHooks({ consent: 'granted' })
+    const mutateAsync = mockWorkday(null)
+    const search = vi
+      .spyOn(geolocationModule, 'searchPositionWithFallback')
+      .mockReturnValue({ promise: Promise.resolve(null), skip: vi.fn() })
+    renderBar()
+
+    const button = screen.getByRole('button', { name: 'Iniciar jornada' })
+    fireEvent.click(button)
+    fireEvent.click(button)
+
+    await waitFor(() => expect(mutateAsync).toHaveBeenCalled())
+    expect(search).toHaveBeenCalledTimes(1)
     expect(mutateAsync).toHaveBeenCalledTimes(1)
   })
 })

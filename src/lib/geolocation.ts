@@ -89,3 +89,130 @@ export function getCurrentPositionSafe(
     }
   })
 }
+
+/** P45.4 (D-18a): plazo total de la búsqueda de la jornada del coordinador. */
+export const PERSISTENT_POSITION_TOTAL_MS = 15_000
+
+/** Precisión con la que ya no vale la pena seguir esperando (metros). */
+const GOOD_ENOUGH_ACCURACY_M = 100
+
+export interface PositionSearch {
+  /** Nunca rechaza: las mejores coordenadas que se consiguieron o `null`. */
+  promise: Promise<GeolocationCoords | null>
+  /** «Registrar sin esperar»: resuelve ya con la mejor lectura que haya (o `null`). */
+  skip: () => void
+}
+
+/**
+ * Búsqueda de posición con respaldo (P45.4, D-18a), para la jornada del
+ * coordinador. Pide alta precisión (GPS) y, a la vez, una lectura de baja
+ * precisión (Wi-Fi o antenas), que con mal tiempo o bajo techo llega cuando
+ * el GPS no. Se queda con la mejor lectura:
+ * - resuelve apenas llega una de precisión suficiente (<= 100 m);
+ * - si no, espera hasta `totalMs` (15 s) y devuelve la mejor que haya, aunque
+ *   sea imprecisa;
+ * - si ya fallaron las dos búsquedas (permiso negado, sin señal), devuelve
+ *   `null` sin esperar el plazo;
+ * - `skip()` resuelve en el acto con lo que haya.
+ * Mantiene el contrato de `getCurrentPositionSafe`: la promesa nunca rechaza
+ * y siempre limpia sus temporizadores y la escucha del GPS.
+ */
+export function searchPositionWithFallback(
+  totalMs: number = PERSISTENT_POSITION_TOTAL_MS,
+): PositionSearch {
+  let skipNow: () => void = () => undefined
+  const promise = new Promise<GeolocationCoords | null>((resolve) => {
+    if (typeof navigator === 'undefined' || !navigator.geolocation) {
+      resolve(null)
+      return
+    }
+    const geolocation = navigator.geolocation
+
+    let best: GeolocationCoords | null = null
+    let watchId: number | null = null
+    let settled = false
+    // Una falla por fuente (GPS y Wi-Fi/antenas): watchPosition puede avisar
+    // «sin señal» varias veces y eso no debe cortar la otra búsqueda.
+    const failed = { watch: false, current: false }
+    const started = { watch: false, current: false }
+    const timer = setTimeout(() => finish(), totalMs)
+
+    function finish() {
+      if (settled) return
+      settled = true
+      clearTimeout(timer)
+      try {
+        if (watchId !== null) geolocation.clearWatch(watchId)
+      } catch {
+        // Sin limpieza posible: no rompe el registro.
+      }
+      resolve(best)
+    }
+    skipNow = finish
+
+    const onReading = (position: GeolocationPosition) => {
+      if (settled) return
+      const reading: GeolocationCoords = {
+        lat: position.coords.latitude,
+        lng: position.coords.longitude,
+        accuracyM: position.coords.accuracy,
+      }
+      if (!best || reading.accuracyM <= best.accuracyM) best = reading
+      if (best.accuracyM <= GOOD_ENOUGH_ACCURACY_M) finish()
+    }
+    const readingFrom =
+      (source: 'watch' | 'current') => (position: GeolocationPosition) => {
+        // Una fuente que se recupera deja de contar como fallida.
+        failed[source] = false
+        onReading(position)
+      }
+    const errorFrom =
+      (source: 'watch' | 'current') => (error?: GeolocationPositionError) => {
+        if (settled) return
+        // Permiso negado: ninguna fuente va a andar, no hay nada que esperar.
+        if (error?.code === 1) {
+          finish()
+          return
+        }
+        failed[source] = true
+        // Fallaron todas las fuentes que arrancaron: tampoco hay que esperar.
+        const sources = (['watch', 'current'] as const).filter(
+          (key) => started[key],
+        )
+        if (sources.length > 0 && sources.every((key) => failed[key])) finish()
+      }
+
+    started.watch = true
+    try {
+      watchId = geolocation.watchPosition(
+        readingFrom('watch'),
+        errorFrom('watch'),
+        {
+          enableHighAccuracy: true,
+          maximumAge: 0,
+          timeout: totalMs,
+        },
+      )
+    } catch {
+      started.watch = false
+      // Sin GPS: sigue el respaldo.
+    }
+    started.current = true
+    try {
+      geolocation.getCurrentPosition(
+        readingFrom('current'),
+        errorFrom('current'),
+        {
+          enableHighAccuracy: false,
+          maximumAge: 60_000,
+          timeout: totalMs,
+        },
+      )
+    } catch {
+      started.current = false
+      // Sin respaldo: sigue solo el GPS.
+    }
+    if (!started.watch && !started.current) finish()
+  })
+  return { promise, skip: () => skipNow() }
+}

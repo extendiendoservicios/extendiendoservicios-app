@@ -388,3 +388,7 @@ valor por defecto es «Estado», que se ve igual que antes.
 - **Elegir el color:** en ADM-20 (formulario de cliente), «Color en el
   calendario», un grupo de opciones con las 12 muestras. En el alta, si no se
   elige, lo asigna la base. La ficha del cliente (ADM-21) lo muestra.
+
+## Corregir asignaciones (P45.2)
+
+Corregir a una persona en turnos en curso, finalizados o cancelados, y cancelar un turno pasando a la gente a otro: ver `corregir-turnos.md`.

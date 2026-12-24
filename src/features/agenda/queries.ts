@@ -2,12 +2,16 @@ import { useEffect } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import * as agendaApi from '@/api/agenda'
 import type {
+  AgendaSeriesRule,
+  AgendaFields,
   AgendaStatus,
+  CreateAgendaSeriesInput,
   SaveAgendaItemInput,
   SaveAgendaStaffLineInput,
 } from '@/api/agenda'
 import { supabase } from '@/lib/supabase'
 import { useAuth } from '@/features/auth/AuthProvider'
+import { ruleKey } from './agendaSeries'
 
 /**
  * Hooks de TanStack Query de la Agenda (P37.2), patrón de `src/api/README.md`.
@@ -33,6 +37,10 @@ export const agendaKeys = {
   items: (userId: string | null, month: string) =>
     [...agendaKeys.all, 'items', userId, month] as const,
   recipients: () => [...agendaKeys.all, 'recipients'] as const,
+  series: (seriesId: string) =>
+    [...agendaKeys.all, 'series', seriesId] as const,
+  seriesPreview: (key: string) =>
+    [...agendaKeys.all, 'seriesPreview', key] as const,
   employeeColors: () => [...agendaKeys.all, 'employeeColors'] as const,
   staff: () => [...agendaKeys.all, 'staff'] as const,
   staffLines: (day: string) => [...agendaKeys.all, 'staffLines', day] as const,
@@ -126,6 +134,84 @@ export function useSaveAgendaItemMutation() {
   const invalidate = useInvalidateAgendaItems()
   return useMutation({
     mutationFn: (input: SaveAgendaItemInput) => agendaApi.saveAgendaItem(input),
+    onSuccess: invalidate,
+  })
+}
+
+// -------------------------------------------------------------------------
+// Repetir eventos (P45, D-12 a D-17)
+// -------------------------------------------------------------------------
+
+/**
+ * Una serie toca muchos meses (y puede crear o borrar eventos en todos): se
+ * invalidan todos los meses cargados (`['agenda', 'items']`) y los resúmenes de
+ * serie. Cada mes se vuelve a leer solo cuando se mira (los inactivos quedan
+ * marcados como viejos), así que no se descargan los 24 meses de golpe.
+ */
+function useInvalidateAgendaSeries() {
+  const queryClient = useQueryClient()
+  return () => {
+    void queryClient.invalidateQueries({
+      queryKey: [...agendaKeys.all, 'items'],
+    })
+    void queryClient.invalidateQueries({
+      queryKey: [...agendaKeys.all, 'series'],
+    })
+  }
+}
+
+/** Vista previa de la regla: cuántas fechas y cuáles. Solo se pide con la regla completa. */
+export function useAgendaSeriesPreviewQuery(
+  rule: AgendaSeriesRule,
+  enabled: boolean,
+) {
+  return useQuery({
+    queryKey: agendaKeys.seriesPreview(ruleKey(rule)),
+    queryFn: () => agendaApi.previewAgendaSeries(rule),
+    enabled,
+    staleTime: LIST_STALE_TIME_MS,
+    retry: false,
+  })
+}
+
+/** Resumen de la serie de un evento («Se repite los lunes y jueves…»). */
+export function useAgendaSeriesQuery(seriesId: string | null) {
+  return useQuery({
+    queryKey: agendaKeys.series(seriesId ?? ''),
+    queryFn: () => agendaApi.fetchAgendaSeries(seriesId ?? ''),
+    enabled: Boolean(seriesId),
+    staleTime: LIST_STALE_TIME_MS,
+    retry: false,
+  })
+}
+
+export function useCreateAgendaSeriesMutation() {
+  const invalidate = useInvalidateAgendaSeries()
+  return useMutation({
+    mutationFn: (input: CreateAgendaSeriesInput) =>
+      agendaApi.createAgendaSeries(input),
+    onSuccess: invalidate,
+  })
+}
+
+/** «Este y los siguientes» al editar o colorear: mandá siempre los seis campos y los colores. */
+export function useUpdateAgendaSeriesFromMutation() {
+  const invalidate = useInvalidateAgendaSeries()
+  return useMutation({
+    mutationFn: (input: {
+      itemId: string
+      fields: AgendaFields
+      borderColor: number | null
+      fillColor: number | null
+    }) => agendaApi.updateAgendaSeriesFrom(input),
+    onSuccess: invalidate,
+  })
+}
+
+export function useDeleteAgendaSeriesFromMutation() {
+  const invalidate = useInvalidateAgendaSeries()
+  return useMutation({
+    mutationFn: (itemId: string) => agendaApi.deleteAgendaSeriesFrom(itemId),
     onSuccess: invalidate,
   })
 }

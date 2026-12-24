@@ -56,13 +56,58 @@ describe('UpcomingShiftsList', () => {
     expect(screen.queryByText('Local Centro')).not.toBeInTheDocument()
   })
 
-  it('es solo de consulta: sin enlaces al turno ni botones de acción', () => {
-    renderList([makeTodayShift({ shiftDate: '2026-11-25' })])
+  it('cada turno es un enlace a su detalle de consulta, con la fecha en la dirección, y sin «Supervisar»', () => {
+    renderList([makeTodayShift({ shiftId: 'x1', shiftDate: '2026-11-25' })])
 
-    expect(screen.queryByRole('link')).not.toBeInTheDocument()
+    expect(screen.getByTestId('upcoming-shift')).toHaveAttribute(
+      'href',
+      '/sup/proximos/x1?dia=2026-11-25',
+    )
     expect(screen.queryByRole('button')).not.toBeInTheDocument()
     expect(screen.queryByText(/Tomar|Supervisar$/)).not.toBeInTheDocument()
-    expect(screen.getByTestId('upcoming-shift')).toBeInTheDocument()
+  })
+
+  it('muestra los nombres de los empleados y cuántos lugares faltan cubrir', () => {
+    const employee = (n: string, last: string) => ({
+      assignmentId: `a-${n}`,
+      employeeId: `e-${n}`,
+      firstName: n,
+      lastName: last,
+      status: 'expected' as const,
+      checkInAt: null,
+      checkOutAt: null,
+    })
+    renderList([
+      makeTodayShift({
+        shiftDate: '2026-11-25',
+        requiredStaff: 4,
+        assignedEmployees: [employee('Ana', 'Ruiz'), employee('Luis', 'Paz')],
+      }),
+    ])
+
+    expect(screen.getByText('2 empleados: Ana Ruiz, Luis Paz')).toBeVisible()
+    expect(screen.getByText('Faltan cubrir 2 lugares')).toBeVisible()
+  })
+
+  it('con un solo lugar libre dice «Falta cubrir 1 lugar» y con el turno completo no avisa', () => {
+    const { unmount } = renderList([
+      makeTodayShift({
+        shiftDate: '2026-11-25',
+        requiredStaff: 1,
+        assignedEmployees: [],
+      }),
+    ])
+    expect(screen.getByText('Falta cubrir 1 lugar')).toBeVisible()
+    unmount()
+
+    renderList([
+      makeTodayShift({
+        shiftDate: '2026-11-25',
+        requiredStaff: 0,
+        assignedEmployees: [],
+      }),
+    ])
+    expect(screen.queryByText(/cubrir/)).not.toBeInTheDocument()
   })
 
   it('el buscador filtra «Otras sedes» y no «Mis sedes»', () => {

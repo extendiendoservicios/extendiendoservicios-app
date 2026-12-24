@@ -6,6 +6,7 @@ import {
   ClipboardList,
   Pencil,
   RefreshCw,
+  Replace,
   ShieldCheck,
   UserPlus,
   Users,
@@ -29,9 +30,11 @@ import {
   usePeopleNamesQuery,
 } from '@/features/attendance/queries'
 import {
+  canCorrectAssignments,
   canManageAssignments,
   canManageAssignmentsAfterStart,
   canManageTasks,
+  isCorrectionStatus,
 } from '@/features/planning/permissions'
 import { useShiftDetailQuery } from '@/features/planning/queries'
 import { canManageSupervisions } from '@/features/supervisions/permissions'
@@ -44,6 +47,7 @@ import { formatShiftRange } from '@/features/shifts/openEnded'
 import { AdminTaskList } from './AdminTaskList'
 import { AssignEmployeeSheet } from './AssignEmployeeSheet'
 import { AssignmentTimeDialog } from './AssignmentTimeDialog'
+import { CorrectAssignmentDialog } from './CorrectAssignmentDialog'
 import { ReloadTasksDialog } from './ReloadTasksDialog'
 import { RequiresPhotosMark } from '@/features/shifts/components/RequiresPhotosMark'
 import { RemoveAssignmentDialog } from './RemoveAssignmentDialog'
@@ -71,6 +75,7 @@ function ShiftDetail({ shiftId }: ShiftDetailProps) {
   const actor = { roles: auth.roles, capabilities: auth.capabilities }
   const canManage = canManageAssignments(actor)
   const canManageAfterStart = canManageAssignmentsAfterStart(actor)
+  const canCorrect = canCorrectAssignments(actor)
   const canEditTasks = canManageTasks(actor)
   const canReloadChecklist = canEditChecklists(actor)
   const canManageAttendanceNow = canManageAttendance(actor)
@@ -107,6 +112,8 @@ function ShiftDetail({ shiftId }: ShiftDetailProps) {
   const [isDetailsOpen, setDetailsOpen] = useState(false)
   const [isReloadOpen, setReloadOpen] = useState(false)
   const [removeTarget, setRemoveTarget] =
+    useState<ShiftDetailAssignment | null>(null)
+  const [correctTarget, setCorrectTarget] =
     useState<ShiftDetailAssignment | null>(null)
   const [timeTarget, setTimeTarget] = useState<ShiftDetailAssignment | null>(
     null,
@@ -149,6 +156,11 @@ function ShiftDetail({ shiftId }: ShiftDetailProps) {
   const canAssignNow = canManage && (!shiftStarted || canManageAfterStart)
   const isEditable =
     shift.status !== 'cancelled' && shift.status !== 'completed'
+  // P45.2 (D-01): en un turno en curso, finalizado o cancelado la persona se
+  // corrige con «Corregir asignación» (que ya incluye «Quitar del turno»): ahí
+  // no se muestra «Quitar» aparte. Lo mismo en uno «sin cubrir» o «asignado» cuyo
+  // horario ya empezó sin que nadie fichara. Antes de empezar quedan las de hoy.
+  const correctionMode = isCorrectionStatus(shift.status, shift.startsAt)
   const remainingSlots = shift.requiredStaff - shift.assignments.length
   // AJ2-09: «Sin salida» como en asistencia: presente en un turno «A terminar»
   // sin fin propio, con el día ya terminado.
@@ -289,8 +301,16 @@ function ShiftDetail({ shiftId }: ShiftDetailProps) {
         {shift.assignments.length === 0 ? (
           <EmptyState
             icon={Users}
-            title="Todavía no hay nadie asignado"
-            description="Usá «Asignar empleado» para cubrir este turno."
+            title={
+              isEditable ? 'Todavía no hay nadie asignado' : 'Nadie asignado'
+            }
+            description={
+              isEditable
+                ? 'Usá «Asignar empleado» para cubrir este turno.'
+                : shift.status === 'cancelled'
+                  ? 'El turno está cancelado.'
+                  : 'El turno ya terminó.'
+            }
           />
         ) : (
           <ul className="flex flex-col gap-2">
@@ -329,14 +349,26 @@ function ShiftDetail({ shiftId }: ShiftDetailProps) {
                         >
                           Franja propia
                         </Button>
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => setRemoveTarget(assignment)}
-                        >
-                          Quitar
-                        </Button>
+                        {!correctionMode && (
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => setRemoveTarget(assignment)}
+                          >
+                            Quitar
+                          </Button>
+                        )}
                       </>
+                    )}
+                    {correctionMode && canCorrect && (
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        icon={Replace}
+                        onClick={() => setCorrectTarget(assignment)}
+                      >
+                        Corregir asignación
+                      </Button>
                     )}
                   </div>
                 </div>
@@ -506,6 +538,21 @@ function ShiftDetail({ shiftId }: ShiftDetailProps) {
           onOpenChange={(open) => {
             if (!open) {
               setRemoveTarget(null)
+            }
+          }}
+        />
+      )}
+
+      {correctTarget && (
+        <CorrectAssignmentDialog
+          assignmentId={correctTarget.id}
+          employeeName={`${correctTarget.employeeFirstName} ${correctTarget.employeeLastName}`}
+          shiftId={shift.id}
+          shiftDate={shift.shiftDate}
+          open
+          onOpenChange={(open) => {
+            if (!open) {
+              setCorrectTarget(null)
             }
           }}
         />

@@ -360,6 +360,7 @@ export type Database = {
           remind_to: string | null
           resolved: boolean
           resolved_at: string | null
+          series_id: string | null
           slot: number | null
           status: string
           time_from: string | null
@@ -398,6 +399,7 @@ export type Database = {
           remind_to?: string | null
           resolved?: boolean
           resolved_at?: string | null
+          series_id?: string | null
           slot?: number | null
           status?: string
           time_from?: string | null
@@ -435,6 +437,7 @@ export type Database = {
           remind_to?: string | null
           resolved?: boolean
           resolved_at?: string | null
+          series_id?: string | null
           slot?: number | null
           status?: string
           time_from?: string | null
@@ -516,6 +519,13 @@ export type Database = {
             referencedColumns: ["supervisor_id"]
           },
           {
+            foreignKeyName: "agenda_items_series_id_fkey"
+            columns: ["series_id"]
+            isOneToOne: false
+            referencedRelation: "agenda_series"
+            referencedColumns: ["id"]
+          },
+          {
             foreignKeyName: "agenda_items_updated_by_fkey"
             columns: ["updated_by"]
             isOneToOne: false
@@ -531,6 +541,134 @@ export type Database = {
           },
           {
             foreignKeyName: "agenda_items_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "v_supervisor_status"
+            referencedColumns: ["supervisor_id"]
+          },
+        ]
+      }
+      agenda_series: {
+        Row: {
+          border_color: number | null
+          created_at: string
+          created_by: string | null
+          custom_dates: string[] | null
+          ends_on: string | null
+          fill_color: number | null
+          generated_until: string
+          id: string
+          include_holidays: boolean
+          mode: string
+          owner_id: string
+          share_with: string[]
+          starts_on: string
+          template: NonNullable<Json>
+          updated_at: string
+          updated_by: string | null
+          weekdays: number[] | null
+          weeks_of_month: number[] | null
+        }
+        ComputedFields: never
+        Insert: {
+          border_color?: number | null
+          created_at?: string
+          created_by?: string | null
+          custom_dates?: string[] | null
+          ends_on?: string | null
+          fill_color?: number | null
+          generated_until: string
+          id?: string
+          include_holidays?: boolean
+          mode: string
+          owner_id: string
+          share_with?: string[]
+          starts_on: string
+          template: NonNullable<Json>
+          updated_at?: string
+          updated_by?: string | null
+          weekdays?: number[] | null
+          weeks_of_month?: number[] | null
+        }
+        Update: {
+          border_color?: number | null
+          created_at?: string
+          created_by?: string | null
+          custom_dates?: string[] | null
+          ends_on?: string | null
+          fill_color?: number | null
+          generated_until?: string
+          id?: string
+          include_holidays?: boolean
+          mode?: string
+          owner_id?: string
+          share_with?: string[]
+          starts_on?: string
+          template?: NonNullable<Json>
+          updated_at?: string
+          updated_by?: string | null
+          weekdays?: number[] | null
+          weeks_of_month?: number[] | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "agenda_series_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "agenda_series_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "v_announcement_recipients"
+            referencedColumns: ["profile_id"]
+          },
+          {
+            foreignKeyName: "agenda_series_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "v_supervisor_status"
+            referencedColumns: ["supervisor_id"]
+          },
+          {
+            foreignKeyName: "agenda_series_owner_id_fkey"
+            columns: ["owner_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "agenda_series_owner_id_fkey"
+            columns: ["owner_id"]
+            isOneToOne: false
+            referencedRelation: "v_announcement_recipients"
+            referencedColumns: ["profile_id"]
+          },
+          {
+            foreignKeyName: "agenda_series_owner_id_fkey"
+            columns: ["owner_id"]
+            isOneToOne: false
+            referencedRelation: "v_supervisor_status"
+            referencedColumns: ["supervisor_id"]
+          },
+          {
+            foreignKeyName: "agenda_series_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "agenda_series_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "v_announcement_recipients"
+            referencedColumns: ["profile_id"]
+          },
+          {
+            foreignKeyName: "agenda_series_updated_by_fkey"
             columns: ["updated_by"]
             isOneToOne: false
             referencedRelation: "v_supervisor_status"
@@ -6109,6 +6247,7 @@ export type Database = {
           remind_to: string | null
           resolved: boolean | null
           resolved_at: string | null
+          series_id: string | null
           shared_with: Json | null
           slot: number | null
           status: string | null
@@ -6149,6 +6288,7 @@ export type Database = {
           remind_to?: string | null
           resolved?: boolean | null
           resolved_at?: string | null
+          series_id?: string | null
           shared_with?: never
           slot?: number | null
           status?: string | null
@@ -6188,6 +6328,7 @@ export type Database = {
           remind_to?: string | null
           resolved?: boolean | null
           resolved_at?: string | null
+          series_id?: string | null
           shared_with?: never
           slot?: number | null
           status?: string | null
@@ -6268,6 +6409,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "v_supervisor_status"
             referencedColumns: ["supervisor_id"]
+          },
+          {
+            foreignKeyName: "agenda_items_series_id_fkey"
+            columns: ["series_id"]
+            isOneToOne: false
+            referencedRelation: "agenda_series"
+            referencedColumns: ["id"]
           },
           {
             foreignKeyName: "agenda_items_updated_by_fkey"
@@ -9024,6 +9172,10 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      cancel_shift_with_moves: {
+        Args: { p_moves?: Json; p_reason: string; p_shift_id: string }
+        Returns: Json
+      }
       cancel_supervision: {
         Args: { p_reason: string; p_supervision_id: string }
         Returns: {
@@ -9187,6 +9339,30 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      correct_assignment: {
+        Args: {
+          p_assignment_id: string
+          p_cancel_original_if_empty?: boolean
+          p_check_in_at?: string
+          p_check_out_at?: string
+          p_new_shift?: Json
+          p_raise_staff?: boolean
+          p_reason: string
+          p_target_shift_id?: string
+        }
+        Returns: Json
+      }
+      correct_assignment_preview: {
+        Args: {
+          p_assignment_id: string
+          p_new_date?: string
+          p_new_end?: string
+          p_new_open_ended?: boolean
+          p_new_start?: string
+          p_target_shift_id?: string
+        }
+        Returns: Json
+      }
       correct_attendance_time: {
         Args: { p_new_time: string; p_reason: string; p_record_id: string }
         Returns: {
@@ -9224,6 +9400,23 @@ export type Database = {
       count_outdated_template_shifts: {
         Args: { p_client_id: string; p_site_id?: string }
         Returns: number
+      }
+      create_agenda_series: {
+        Args: {
+          p_border_color?: number
+          p_dates?: string[]
+          p_end?: string
+          p_fields?: Json
+          p_fill_color?: number
+          p_from_item_id?: string
+          p_include_holidays?: boolean
+          p_mode: string
+          p_share_with?: string[]
+          p_start?: string
+          p_weekdays?: number[]
+          p_weeks_of_month?: number[]
+        }
+        Returns: Json
       }
       create_announcement: {
         Args: {
@@ -9324,6 +9517,7 @@ export type Database = {
           remind_to: string | null
           resolved: boolean
           resolved_at: string | null
+          series_id: string | null
           slot: number | null
           status: string
           time_from: string | null
@@ -9340,6 +9534,7 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      delete_agenda_series_from: { Args: { p_item_id: string }; Returns: Json }
       delete_agenda_staff_line: {
         Args: { p_id: string }
         Returns: {
@@ -9456,6 +9651,7 @@ export type Database = {
           remind_to: string | null
           resolved: boolean
           resolved_at: string | null
+          series_id: string | null
           slot: number | null
           status: string
           time_from: string | null
@@ -9589,6 +9785,7 @@ export type Database = {
           remind_to: string | null
           resolved: boolean | null
           resolved_at: string | null
+          series_id: string | null
           shared_with: Json | null
           slot: number | null
           status: string | null
@@ -9606,9 +9803,25 @@ export type Database = {
           isSetofReturn: true
         }
       }
+      get_agenda_series: { Args: { p_series_id: string }; Returns: Json }
       get_attendance_location: {
         Args: { p_record_id: string; p_record_type: string }
         Returns: Json
+      }
+      get_coordinator_employee_calendar: {
+        Args: { p_employee_id: string; p_from: string; p_to: string }
+        Returns: Json
+      }
+      get_coordinator_employees: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          avatar_path: string
+          employee_number: number
+          first_name: string
+          is_coordinator: boolean
+          last_name: string
+          profile_id: string
+        }[]
       }
       get_employee_week_board: {
         Args: { p_employee_id: string }
@@ -9829,6 +10042,7 @@ export type Database = {
           remind_to: string | null
           resolved: boolean
           resolved_at: string | null
+          series_id: string | null
           slot: number | null
           status: string
           time_from: string | null
@@ -10061,6 +10275,18 @@ export type Database = {
           p_lat?: number
           p_lng?: number
           p_reason?: string
+        }
+        Returns: Json
+      }
+      preview_agenda_series: {
+        Args: {
+          p_dates?: string[]
+          p_end?: string
+          p_include_holidays?: boolean
+          p_mode: string
+          p_start?: string
+          p_weekdays?: number[]
+          p_weeks_of_month?: number[]
         }
         Returns: Json
       }
@@ -10522,6 +10748,7 @@ export type Database = {
           remind_to: string | null
           resolved: boolean
           resolved_at: string | null
+          series_id: string | null
           slot: number | null
           status: string
           time_from: string | null
@@ -10742,6 +10969,7 @@ export type Database = {
           remind_to: string | null
           resolved: boolean
           resolved_at: string | null
+          series_id: string | null
           slot: number | null
           status: string
           time_from: string | null
@@ -10788,6 +11016,7 @@ export type Database = {
           remind_to: string | null
           resolved: boolean
           resolved_at: string | null
+          series_id: string | null
           slot: number | null
           status: string
           time_from: string | null
@@ -11092,6 +11321,7 @@ export type Database = {
           remind_to: string | null
           resolved: boolean
           resolved_at: string | null
+          series_id: string | null
           slot: number | null
           status: string
           time_from: string | null
@@ -11247,6 +11477,7 @@ export type Database = {
           remind_to: string | null
           resolved: boolean
           resolved_at: string | null
+          series_id: string | null
           slot: number | null
           status: string
           time_from: string | null
@@ -11262,6 +11493,15 @@ export type Database = {
           isOneToOne: true
           isSetofReturn: false
         }
+      }
+      update_agenda_series_from: {
+        Args: {
+          p_border_color?: number
+          p_fields: Json
+          p_fill_color?: number
+          p_item_id: string
+        }
+        Returns: Json
       }
       update_announcement: {
         Args: {
@@ -11629,6 +11869,7 @@ export type Database = {
         | "credentials_viewed"
         | "password_changed_by_user"
         | "record_deleted"
+        | "assignment_corrected"
       service_status: "active" | "paused" | "ended"
       shift_status:
         | "scheduled"
@@ -11871,6 +12112,7 @@ export const Constants = {
         "credentials_viewed",
         "password_changed_by_user",
         "record_deleted",
+        "assignment_corrected",
       ],
       service_status: ["active", "paused", "ended"],
       shift_status: [

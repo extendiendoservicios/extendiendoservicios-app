@@ -4,6 +4,7 @@ import {
   MoreVertical,
   Palette,
   Pencil,
+  Repeat,
   Share2,
   Trash2,
   UserMinus,
@@ -30,6 +31,7 @@ import { cn } from 'cn'
 import { agendaBlockStyle } from '../agendaColors'
 import { agendaStatusTextClass } from '../agendaStatus'
 import { isAgendaAuthor } from '../agendaShare'
+import { canRepeatItem } from '../agendaSeries'
 import { useSaveAgendaItemMutation } from '../queries'
 import { eventItemToValues, eventValuesToFields } from '../schemas'
 import { AgendaColorDialog } from './AgendaColorPicker'
@@ -39,6 +41,9 @@ import {
   useAgendaRemoveLabel,
 } from './AgendaItemActions'
 import { AgendaStatusIcon, AgendaStatusSubmenu } from './AgendaStatus'
+import { AgendaRepeatDialog } from './AgendaRepeatDialog'
+import { AgendaSeriesColorDialog } from './AgendaSeriesColorDialog'
+import { AgendaSeriesInfo } from './AgendaSeriesInfo'
 import { AgendaShareDialog } from './AgendaShareDialog'
 import { AgendaSharedIndicator } from './AgendaSharedIndicator'
 
@@ -57,8 +62,10 @@ export function eventReadRows(item: AgendaItem): [string, string][] {
 
 /**
  * Un evento del día en modo lectura (AG-30): bloque con su borde y relleno, los
- * datos como texto y un menú ⋮ con Editar, Estado, Colores, Duplicar y
- * Eliminar.
+ * datos como texto y un menú ⋮ con Editar, Estado, Colores, Repetir,
+ * Duplicar y Eliminar. P45: «Repetir…» solo para el autor de un evento que no se
+ * repite; en los que se repiten no hay «Duplicar al mes siguiente» y los
+ * colores preguntan «Solo este» o «Este y los siguientes».
  */
 function AgendaEventReadCard({
   item,
@@ -70,6 +77,7 @@ function AgendaEventReadCard({
   const [colorOpen, setColorOpen] = useState(false)
   const [deleteOpen, setDeleteOpen] = useState(false)
   const [shareOpen, setShareOpen] = useState(false)
+  const [repeatOpen, setRepeatOpen] = useState(false)
   const { userId } = useAuth()
   const isAuthor = isAgendaAuthor(item, userId)
   const removeLabel = useAgendaRemoveLabel(item)
@@ -133,10 +141,18 @@ function AgendaEventReadCard({
               <Palette />
               Colores…
             </DropdownMenuItem>
-            <DropdownMenuItem onSelect={duplicate}>
-              <CalendarPlus />
-              Duplicar al mes siguiente
-            </DropdownMenuItem>
+            {canRepeatItem(item, userId) && (
+              <DropdownMenuItem onSelect={() => setRepeatOpen(true)}>
+                <Repeat />
+                Repetir…
+              </DropdownMenuItem>
+            )}
+            {!item.seriesId && (
+              <DropdownMenuItem onSelect={duplicate}>
+                <CalendarPlus />
+                Duplicar al mes siguiente
+              </DropdownMenuItem>
+            )}
             <DropdownMenuItem onSelect={() => setShareOpen(true)}>
               <Share2 />
               Compartir con…
@@ -170,15 +186,31 @@ function AgendaEventReadCard({
               </p>
             ))}
           </div>
+          <AgendaSeriesInfo item={item} />
           <AgendaSharedIndicator item={item} />
         </div>
       </div>
-      <AgendaColorDialog
-        open={colorOpen}
-        onOpenChange={setColorOpen}
-        value={{ border: item.borderColor, fill: item.fillColor }}
-        onChange={changeColor}
-      />
+      {item.seriesId ? (
+        <AgendaSeriesColorDialog
+          item={item}
+          open={colorOpen}
+          onOpenChange={setColorOpen}
+        />
+      ) : (
+        <AgendaColorDialog
+          open={colorOpen}
+          onOpenChange={setColorOpen}
+          value={{ border: item.borderColor, fill: item.fillColor }}
+          onChange={changeColor}
+        />
+      )}
+      {canRepeatItem(item, userId) && (
+        <AgendaRepeatDialog
+          item={item}
+          open={repeatOpen}
+          onOpenChange={setRepeatOpen}
+        />
+      )}
       <AgendaDeleteDialog
         item={item}
         open={deleteOpen}
