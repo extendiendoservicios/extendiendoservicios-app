@@ -18,6 +18,12 @@ import { fromPostgrestError } from './errors'
  * `INVALID_SLOT`, `INVALID_DATE_RANGE` y `INVALID_TIME_RANGE` (fechas u horario
  * de una nota, P44), `INVALID_STATUS`, `EMPTY_AGENDA_ITEM`, `INVALID_AGENDA_TEXT` (más de 1000
  * caracteres), `CLIENT_NOT_FOUND` y `EMPLOYEE_NOT_FOUND`.
+ *
+ * P45 (migración 0100, D-12 a D-17): repetir eventos. Códigos de las series:
+ * `INVALID_SERIES_MODE`, `INVALID_DATES`, `INVALID_WEEKDAYS`,
+ * `INVALID_WEEKS_OF_MONTH`, `SERIES_RANGE_INVALID`, `SERIES_RANGE_TOO_LONG`,
+ * `SERIES_TOO_MANY`, `SERIES_EMPTY`, `AGENDA_ITEM_ALREADY_REPEATED`,
+ * `AGENDA_NOT_IN_SERIES` y `AGENDA_SERIES_NOT_FOUND`.
  */
 
 export type AgendaKind = 'evento' | 'nuevo' | 'nota'
@@ -81,6 +87,8 @@ export interface AgendaItem {
   fillColor: number | null
   /** Cliente creado desde el bloque (solo nuevos). */
   clientId: string | null
+  /** Serie de repetición a la que pertenece el evento (P45, D-15) o `null`. */
+  seriesId: string | null
   /** Autor del elemento (P40). `null` en lo que devuelven las RPC de escritura. */
   ownerId: string | null
   ownerName: string | null
@@ -165,6 +173,7 @@ export function mapAgendaViewRow(row: AgendaViewRow): AgendaItem {
     borderColor: row.border_color,
     fillColor: row.fill_color,
     clientId: row.client_id,
+    seriesId: row.series_id ?? null,
     ownerId: row.owner_id,
     ownerName: row.owner_name,
     sharedWith: parseSharedWith(row.shared_with),
@@ -195,6 +204,7 @@ function mapAgendaItem(row: AgendaItemRow): AgendaItem {
     borderColor: row.border_color,
     fillColor: row.fill_color,
     clientId: row.client_id,
+    seriesId: row.series_id ?? null,
     ownerId: row.owner_id,
     ownerName: null,
     sharedWith: [],
@@ -668,4 +678,301 @@ export async function fetchShiftObservations(
     }
   }
   return result
+}
+
+// -------------------------------------------------------------------------
+// Repetir eventos: series (0100, P45, D-12 a D-17)
+// -------------------------------------------------------------------------
+
+/** Tope de días sueltos (el servidor responde `SERIES_TOO_MANY` si se pasa). */
+export const AGENDA_SERIES_MAX_CUSTOM_DATES = 100
+/** Tope de meses de una serie con fecha de fin (`SERIES_RANGE_TOO_LONG`). */
+export const AGENDA_SERIES_MAX_MONTHS = 24
+
+export type AgendaSeriesMode = 'weekly' | 'days'
+
+/**
+ * Regla de repetición. `weekdays` va de 0 (domingo) a 6 y `weeksOfMonth` de 1 a
+ * 5 (5 = la última); `weeksOfMonth` en `null` = todas las semanas. En `weekly`,
+ * `end` en `null` = sin fecha de fin. En `days` solo cuentan `dates`.
+ */
+export interface AgendaSeriesRule {
+  mode: AgendaSeriesMode
+  /** Primera fecha (`YYYY-MM-DD`); en `days` no se manda. */
+  start: string | null
+  end: string | null
+  weekdays: number[]
+  weeksOfMonth: number[] | null
+  dates: string[]
+  includeHolidays: boolean
+}
+
+/** Una fecha de la vista previa. */
+export interface AgendaSeriesPreviewDate {
+  date: string
+  weekday: number
+  isHoliday: boolean
+  holidayName: string | null
+}
+
+export interface AgendaSeriesPreview {
+  openEnded: boolean
+  count: number
+  dates: AgendaSeriesPreviewDate[]
+  /** Feriados que se saltean (solo con «Incluir feriados» apagado). */
+  holidaysSkipped: { date: string; name: string | null }[]
+  /** Hasta dónde se generaría (`YYYY-MM-DD`). */
+  generatedUntil: string | null
+  maxDates: number
+}
+
+interface RuleArgs {
+  p_mode: string
+  p_start?: string
+  p_end?: string
+  p_weekdays?: number[]
+  p_weeks_of_month?: number[]
+  p_dates?: string[]
+  p_include_holidays: boolean
+}
+
+/** Regla del front a los parámetros de las RPC (omite lo que no aplica al modo). */
+export function seriesRuleToArgs(rule: AgendaSeriesRule): RuleArgs {
+  const args: RuleArgs = {
+    p_mode: rule.mode,
+    p_include_holidays: rule.includeHolidays,
+  }
+  if (rule.mode === 'weekly') {
+    if (rule.start) {
+      args.p_start = rule.start
+    }
+    if (rule.end) {
+      args.p_end = rule.end
+    }
+    args.p_weekdays = [...rule.weekdays].sort((a, b) => a - b)
+    if (rule.weeksOfMonth && rule.weeksOfMonth.length > 0) {
+      args.p_weeks_of_month = [...rule.weeksOfMonth].sort((a, b) => a - b)
+    }
+  } else {
+    args.p_dates = [...new Set(rule.dates)].sort()
+  }
+  return args
+}
+
+function readString(value: unknown): string | null {
+  return typeof value === 'string' ? value : null
+}
+
+function readNumberArray(value: unknown): number[] {
+  return Array.isArray(value)
+    ? value.filter((entry): entry is number => typeof entry === 'number')
+    : []
+}
+
+function readStringArray(value: unknown): string[] {
+  return Array.isArray(value)
+    ? value.filter((entry): entry is string => typeof entry === 'string')
+    : []
+}
+
+function asRecord(value: unknown): Record<string, unknown> {
+  return value && typeof value === 'object' && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : {}
+}
+
+/** Vista previa de una repetición (`preview_agenda_series`): no escribe nada. */
+export async function previewAgendaSeries(
+  rule: AgendaSeriesRule,
+): Promise<AgendaSeriesPreview> {
+  const { data, error } = await supabase.rpc(
+    'preview_agenda_series',
+    seriesRuleToArgs(rule),
+  )
+  if (error) {
+    throw fromPostgrestError(error)
+  }
+  const raw = asRecord(data)
+  const dates = Array.isArray(raw.dates) ? raw.dates : []
+  const skipped = Array.isArray(raw.holidays_skipped)
+    ? raw.holidays_skipped
+    : []
+  return {
+    openEnded: raw.open_ended === true,
+    count: typeof raw.count === 'number' ? raw.count : 0,
+    dates: dates.map((entry) => {
+      const row = asRecord(entry)
+      return {
+        date: readString(row.date) ?? '',
+        weekday: typeof row.weekday === 'number' ? row.weekday : 0,
+        isHoliday: row.is_holiday === true,
+        holidayName: readString(row.holiday_name),
+      }
+    }),
+    holidaysSkipped: skipped.map((entry) => {
+      const row = asRecord(entry)
+      return { date: readString(row.date) ?? '', name: readString(row.name) }
+    }),
+    generatedUntil: readString(raw.generated_until),
+    maxDates: typeof raw.max_dates === 'number' ? raw.max_dates : 400,
+  }
+}
+
+export interface CreateAgendaSeriesInput {
+  rule: AgendaSeriesRule
+  /**
+   * Evento nuevo (desde cero): los seis textos y los colores. Si se manda
+   * `fromItemId` se ignora (el servidor toma los datos del evento existente).
+   */
+  fields?: AgendaFields
+  borderColor?: number | null
+  fillColor?: number | null
+  /** Evento existente (solo su autor, que no se repita ya). */
+  fromItemId?: string | null
+  /** Destinatarios de las repeticiones (dueños o administradores activos). */
+  shareWith?: string[]
+}
+
+export interface CreatedAgendaSeries {
+  seriesId: string
+  /** Eventos creados, sin contar el existente. */
+  count: number
+  firstDay: string | null
+  lastDay: string | null
+  openEnded: boolean
+}
+
+/** Crea la serie y sus eventos (`create_agenda_series`). */
+export async function createAgendaSeries(
+  input: CreateAgendaSeriesInput,
+): Promise<CreatedAgendaSeries> {
+  const args = seriesRuleToArgs(input.rule)
+  const { data, error } = await supabase.rpc('create_agenda_series', {
+    ...args,
+    ...(input.fromItemId
+      ? { p_from_item_id: input.fromItemId }
+      : {
+          p_fields: toServerFields(input.fields ?? {}) as never,
+          ...(input.borderColor != null
+            ? { p_border_color: input.borderColor }
+            : {}),
+          ...(input.fillColor != null ? { p_fill_color: input.fillColor } : {}),
+        }),
+    ...(input.shareWith && input.shareWith.length > 0
+      ? { p_share_with: input.shareWith }
+      : {}),
+  })
+  if (error) {
+    throw fromPostgrestError(error)
+  }
+  const raw = asRecord(data)
+  return {
+    seriesId: readString(raw.series_id) ?? '',
+    count: typeof raw.count === 'number' ? raw.count : 0,
+    firstDay: readString(raw.first_day),
+    lastDay: readString(raw.last_day),
+    openEnded: raw.open_ended === true,
+  }
+}
+
+export interface AgendaSeriesChangeResult {
+  /** Eventos cambiados (incluye el elegido). */
+  updated: number
+  /** Posteriores que no se tocaron (resueltos, cancelados o no editables). */
+  skipped: number
+}
+
+/**
+ * «Este y los siguientes» al editar o colorear (`update_agenda_series_from`).
+ * El servidor REEMPLAZA los seis campos y los colores: mandá siempre todo.
+ */
+export async function updateAgendaSeriesFrom(input: {
+  itemId: string
+  fields: AgendaFields
+  borderColor: number | null
+  fillColor: number | null
+}): Promise<AgendaSeriesChangeResult> {
+  const { data, error } = await supabase.rpc('update_agenda_series_from', {
+    p_item_id: input.itemId,
+    p_fields: toServerFields(input.fields) as never,
+    p_border_color: orNull(input.borderColor),
+    p_fill_color: orNull(input.fillColor),
+  })
+  if (error) {
+    throw fromPostgrestError(error)
+  }
+  const raw = asRecord(data)
+  return {
+    updated: typeof raw.updated === 'number' ? raw.updated : 0,
+    skipped: typeof raw.skipped === 'number' ? raw.skipped : 0,
+  }
+}
+
+export interface AgendaSeriesDeleteResult {
+  deleted: number
+  /** Posteriores resueltos o cancelados que se conservan. */
+  kept: number
+  seriesDeleted: boolean
+}
+
+/** «Este y los siguientes» al eliminar (`delete_agenda_series_from`, solo el autor). */
+export async function deleteAgendaSeriesFrom(
+  itemId: string,
+): Promise<AgendaSeriesDeleteResult> {
+  const { data, error } = await supabase.rpc('delete_agenda_series_from', {
+    p_item_id: itemId,
+  })
+  if (error) {
+    throw fromPostgrestError(error)
+  }
+  const raw = asRecord(data)
+  return {
+    deleted: typeof raw.deleted === 'number' ? raw.deleted : 0,
+    kept: typeof raw.kept === 'number' ? raw.kept : 0,
+    seriesDeleted: raw.series_deleted === true,
+  }
+}
+
+/** Resumen de una serie para el detalle del evento (`get_agenda_series`). */
+export interface AgendaSeriesSummary {
+  id: string
+  mode: AgendaSeriesMode
+  startsOn: string | null
+  endsOn: string | null
+  openEnded: boolean
+  /** 0 (domingo) a 6; vacío en `days`. */
+  weekdays: number[]
+  /** 1 a 5; vacío = todas las semanas. */
+  weeksOfMonth: number[]
+  customDates: string[]
+  includeHolidays: boolean
+  ownerId: string | null
+  itemsCount: number
+  pendingCount: number
+}
+
+export async function fetchAgendaSeries(
+  seriesId: string,
+): Promise<AgendaSeriesSummary> {
+  const { data, error } = await supabase.rpc('get_agenda_series', {
+    p_series_id: seriesId,
+  })
+  if (error) {
+    throw fromPostgrestError(error)
+  }
+  const raw = asRecord(data)
+  return {
+    id: readString(raw.id) ?? seriesId,
+    mode: raw.mode === 'days' ? 'days' : 'weekly',
+    startsOn: readString(raw.starts_on),
+    endsOn: readString(raw.ends_on),
+    openEnded: raw.open_ended === true,
+    weekdays: readNumberArray(raw.weekdays),
+    weeksOfMonth: readNumberArray(raw.weeks_of_month),
+    customDates: readStringArray(raw.custom_dates),
+    includeHolidays: raw.include_holidays !== false,
+    ownerId: readString(raw.owner_id),
+    itemsCount: typeof raw.items_count === 'number' ? raw.items_count : 0,
+    pendingCount: typeof raw.pending_count === 'number' ? raw.pending_count : 0,
+  }
 }

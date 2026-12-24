@@ -680,3 +680,5 @@ leer el nombre.
 ### Agenda (P37)
 
 `src/api/agenda.ts`: pizarra mensual y lista diaria de dueños y administradores (migraciones 0092 y 0093). El detalle de funciones, errores y pantallas está en `docs/features/agenda.md`.
+
+P45 (migración 0100): repetir eventos. `previewAgendaSeries`, `createAgendaSeries`, `updateAgendaSeriesFrom` (reemplaza los seis campos y los colores: mandar todo), `deleteAgendaSeriesFrom` y `fetchAgendaSeries` envuelven `preview_agenda_series`, `create_agenda_series`, `update_agenda_series_from`, `delete_agenda_series_from` y `get_agenda_series`. `AgendaItem.seriesId` llega de `v_agenda_items`. «Solo este» sigue con `saveAgendaItem` y `deleteAgendaItem`. Códigos de error nuevos (`hint`): `INVALID_SERIES_MODE`, `INVALID_DATES`, `INVALID_WEEKDAYS`, `INVALID_WEEKS_OF_MONTH`, `SERIES_RANGE_INVALID`, `SERIES_RANGE_TOO_LONG`, `SERIES_TOO_MANY`, `SERIES_EMPTY`, `AGENDA_ITEM_ALREADY_REPEATED`, `AGENDA_NOT_IN_SERIES`, `AGENDA_SERIES_NOT_FOUND`.
