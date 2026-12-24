@@ -100,7 +100,7 @@ function AgendaRepeatDialog({
 }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-lg">
+      <DialogContent className="max-h-[90dvh] grid-cols-[minmax(0,1fr)] overflow-y-auto sm:max-w-lg">
         {open && (
           <RepeatDialogBody item={item} onClose={() => onOpenChange(false)} />
         )}

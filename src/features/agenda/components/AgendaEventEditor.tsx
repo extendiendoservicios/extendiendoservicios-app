@@ -293,7 +293,7 @@ function AgendaEventEditor({
       {item && <AgendaSeriesInfo item={item} />}
 
       {!item && (
-        <div className="flex flex-col gap-3 rounded-md border border-border p-3">
+        <div className="flex min-w-0 flex-col gap-3 rounded-md border border-border p-3 max-md:rounded-none max-md:border-0 max-md:p-0">
           <label
             htmlFor={`${idBase}-repeat`}
             className="flex items-center justify-between gap-3 text-[13px] font-medium text-text"

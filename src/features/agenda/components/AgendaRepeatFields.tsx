@@ -213,7 +213,7 @@ function AgendaRepeatFields({
     .filter((date): date is Date => date !== undefined)
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex min-w-0 flex-col gap-4">
       <SegmentedControl
         aria-label="Cómo se repite"
         options={MODE_OPTIONS}
@@ -272,7 +272,7 @@ function AgendaRepeatFields({
             Marcá los días ({value.dates.length} de{' '}
             {AGENDA_SERIES_MAX_CUSTOM_DATES})
           </FieldLabel>
-          <div className="w-full min-w-0 rounded-md border border-border">
+          <div className="min-w-0 self-start rounded-md border border-border max-md:w-full max-md:self-auto">
             <Calendar
               mode="multiple"
               locale={esDayPicker}
@@ -280,8 +280,8 @@ function AgendaRepeatFields({
               selected={selectedDates}
               defaultMonth={isoToDate(startDay)}
               max={AGENDA_SERIES_MAX_CUSTOM_DATES}
-              className="w-full max-md:[--cell-size:--spacing(10)]"
-              classNames={{ root: 'w-full' }}
+              className="max-md:w-full max-md:p-1 max-md:[--cell-size:--spacing(8)]"
+              classNames={{ root: 'w-fit max-md:w-full' }}
               onSelect={(dates) =>
                 patch({ dates: (dates ?? []).map(localDateToIsoDate).sort() })
               }

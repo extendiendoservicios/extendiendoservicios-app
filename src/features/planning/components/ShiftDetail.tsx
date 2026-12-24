@@ -301,13 +301,15 @@ function ShiftDetail({ shiftId }: ShiftDetailProps) {
         {shift.assignments.length === 0 ? (
           <EmptyState
             icon={Users}
-            title="Todavía no hay nadie asignado"
+            title={
+              isEditable ? 'Todavía no hay nadie asignado' : 'Nadie asignado'
+            }
             description={
               isEditable
                 ? 'Usá «Asignar empleado» para cubrir este turno.'
                 : shift.status === 'cancelled'
-                  ? 'El turno está cancelado y nadie quedó asignado.'
-                  : 'Nadie quedó asignado a este turno.'
+                  ? 'El turno está cancelado.'
+                  : 'El turno ya terminó.'
             }
           />
         ) : (

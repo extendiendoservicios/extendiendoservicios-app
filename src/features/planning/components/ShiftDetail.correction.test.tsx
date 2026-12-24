@@ -187,9 +187,9 @@ describe('ShiftDetail: Corregir asignación (P45.2)', () => {
       screen.queryByRole('button', { name: 'Asignar empleado' }),
     ).toBeNull()
     expect(screen.queryByText(/Usá «Asignar empleado»/)).toBeNull()
-    expect(
-      screen.getByText('El turno está cancelado y nadie quedó asignado.'),
-    ).toBeInTheDocument()
+    expect(screen.getByText('Nadie asignado')).toBeInTheDocument()
+    expect(screen.queryByText('Todavía no hay nadie asignado')).toBeNull()
+    expect(screen.getByText('El turno está cancelado.')).toBeInTheDocument()
   })
 
   it('un turno sin empezar y sin nadie sigue invitando a «Asignar empleado»', () => {
