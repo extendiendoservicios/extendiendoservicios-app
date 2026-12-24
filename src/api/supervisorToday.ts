@@ -246,9 +246,11 @@ export function useSupervisorShiftsMonthQuery(
   month: string,
   from: string,
   to: string,
+  enabled = true,
 ) {
   return useQuery({
     queryKey: supervisorTodayKeys.month(month),
     queryFn: () => fetchSupervisorShifts(from, to),
+    enabled,
   })
 }

@@ -85,10 +85,25 @@ del día elegido (`UpcomingShiftsList`):
   `src/api/supervisorToday.ts`; el servidor recorta a mañana..hoy + 60). Clave de consulta por mes.
 - Detalle del día: «Mis sedes» y «Otras sedes» con los mismos componentes de «Hoy» (`ShiftsBlock`, en modo `consultOnly`)
   y el buscador por cliente o sede en «Otras sedes».
-- Solo consulta: las tarjetas no llevan enlace, ni estado, ni «Supervisar». El turno se toma el día.
+- El día elegido vive en la dirección (`?dia=2026-12-26`, `useUpcomingDay`): «Volver» desde un detalle regresa al mismo día.
+- Cada tarjeta (P45.4, D-19, D-20) nombra a los empleados además de la cantidad y avisa «Falta cubrir 1 lugar» / «Faltan
+  cubrir N lugares» (`missingStaffLabel`). Sin estado ni «Supervisar»: el turno se toma el día.
+- Tocar una tarjeta abre SUP-11 (`/sup/proximos/:shiftId?dia=AAAA-MM-DD`, `UpcomingShiftPage`), solo de consulta: horario,
+  sede, empleados asignados y otros coordinadores. Sin «Supervisar», sin retiro de insumos y sin pedir la ubicación.
+  Reutiliza las tarjetas de SUP-03 (`ShiftDetailCards`). Con la fecha en la dirección se puede entrar directo o recargar;
+  el botón «Volver a Próximos días» usa el historial o, si se entró directo, va a `/sup/proximos?dia=…`.
 - Si la persona también es empleada, arriba van «Tus servicios» de ese día (`get_my_services`, `fetchMyServices` en
   `src/api/myDay.ts`, `UpcomingRow`).
 - Estado vacío por día: «No hay turnos el miércoles 25 de noviembre».
+
+## Ubicación con señal deficiente (P45.4, D-18)
+
+- Jornada (`WorkdayBar`): `searchPositionWithFallback` (`src/lib/geolocation.ts`) pide alta precisión y, a la vez, Wi-Fi o
+  antenas; resuelve apenas hay una lectura de 100 m o mejor, o a los 15 s con la mejor que haya. Mientras busca muestra
+  «Buscando tu ubicación…» y «Registrar sin esperar». Nunca rechaza ni bloquea, y un doble toque no registra dos veces.
+- Fichajes de servicios y supervisiones (`useLivePosition`): si la búsqueda falla por falta de señal o por tiempo, reintenta
+  sola mientras la pantalla está abierta (espera de 10 s, 20 s, 40 s, tope 60 s), y de inmediato al volver a primer plano o
+  recuperar la conexión. Con el permiso negado no reintenta. No pierde la mejor lectura ni cambia los avisos.
 
 ## «Supervisar», «Descartar» y «Cerrar»
 
@@ -117,3 +132,31 @@ patrón que `src/features/geo/errors.ts`): `ON_LEAVE`, `WORKDAY_*`, `SUPERVISION
   `supervisionCheckIn`, `supervisionCheckOut` y `markSupervisionNotDone`).
 - `src/features/coordinator/`: `workday.ts`, `shifts.ts`, `ratings.ts`, `schemas.ts`, `errors.ts` (lógica pura con tests),
   `components/` (`WorkdayBar`, `TodayShiftsList`, `LocationConsentGate`) y `fixtures.ts` / `testUtils.tsx` (solo tests).
+
+## Empleados del coordinador (P45.5, OT-05, D-21 a D-24)
+
+«Más > Empleados» (`/sup/empleados`, SUP-12) lista a los empleados y coordinadores activos (no a la dirección ni a la
+administración) con foto, nombre, legajo y la marca «Coordinador», por legajo y con buscador por nombre, apellido o
+legajo, sin distinguir acentos. La búsqueda vive en la dirección (`?q=`): «Volver» desde el calendario deja el listado como
+estaba. Al tocar a una persona se abre su calendario (`/sup/empleados/:profileId?mes=AAAA-MM`, SUP-13), con flechas de mes;
+se puede entrar directo por la dirección.
+
+- **Datos:** solo por las RPC de la 0100, `get_coordinator_employees` y `get_coordinator_employee_calendar` (período de
+  hasta 62 días; el calendario pide el mes). El coordinador sigue sin leer `employees`, `employee_leaves`, `shifts` ni
+  `assignments`, ni las observaciones del calendario, y la pantalla no llama a esas consultas. Los feriados salen de
+  `useHolidaysQuery`, que cualquier usuario puede leer. La foto usa `avatarUrl` (política `avatars_select_coordinator`).
+- **Mismo calendario que la dirección, solo para ver:** el mes se arma con `buildCronogramaMonth` (turnos con los colores del
+  cliente, feriados y licencias con el motivo tal cual se cargó, D-24). No hay edición, impresión ni enlaces a `/admin`.
+- **A 390 px:** la grilla de siete columnas de la dirección necesita unos 860 px y cortaría sedes y horarios. En el celular
+  el mismo mes se muestra como lista de los días con algo (`CoordinatorMonthList`): fecha a la izquierda y, a la derecha,
+  cada turno con «08:00 a 12:30» y la sede completa en el color del cliente, el feriado y la licencia con su motivo.
+- **Archivos:** `src/api/coordinatorEmployees.ts`, `src/features/supervisions/` (`coordinatorEmployeesFilter.ts`,
+  `CoordinatorMonthList.tsx`), `src/pages/sup/EmployeesPage.tsx` y `EmployeeCalendarPage.tsx`, rutas en
+  `src/app/routes/supervisorRoutes.tsx`.
+
+## Búsqueda de ubicación: una falla por fuente (P45.5)
+
+`searchPositionWithFallback` (`src/lib/geolocation.ts`) cuenta las fallas **por fuente** (GPS y Wi-Fi/antenas). Antes
+contaba errores en general: como `watchPosition` puede avisar «sin señal» más de una vez, dos avisos del GPS cortaban la
+búsqueda aunque la otra siguiera en curso. Ahora corta solo si fallaron todas las fuentes que arrancaron, una fuente que
+vuelve a dar lectura deja de contar como fallida, y el permiso negado corta enseguida. Nunca bloquea el registro.

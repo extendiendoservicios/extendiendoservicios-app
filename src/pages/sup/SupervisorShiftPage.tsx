@@ -2,12 +2,9 @@ import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { PlayCircle } from 'lucide-react'
 import { Alert, AlertDescription } from '@/components/ui/alert'
-import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { ActionBar } from '@/app/shells/ActionBar'
-import { PersonCell } from '@/components/PersonCell'
-import { StatusBadge } from '@/components/status'
 import { formatTime } from '@/lib/format'
 import type { AttendanceGeo } from '@/api/attendanceGeo'
 import {
@@ -16,11 +13,6 @@ import {
 } from '@/api/mySupervisions'
 import { useTodayWorkdayQuery } from '@/api/myWorkdays'
 import { useSupervisorTodayQuery } from '@/api/supervisorToday'
-import {
-  SiteInfo,
-  type SiteInfoData,
-} from '@/features/sites/components/SiteInfo'
-import { formatSupervisionRange } from '@/features/employee/shiftRange'
 import { useOnlineStatus } from '@/features/employee/useOnlineStatus'
 import { useLocationConsent } from '@/features/employee/useLocationConsent'
 import { useGeoFichaje } from '@/features/employee/useGeoFichaje'
@@ -30,19 +22,16 @@ import { WithdrawShortcut } from '@/features/myStock/components/WithdrawShortcut
 import { LocationConsentGate } from '@/features/coordinator/components/LocationConsentGate'
 import { coordinatorErrorMessage } from '@/features/coordinator/errors'
 import {
-  SHIFT_STATE_LABELS,
-  effectiveShiftState,
+  ShiftEmployeesCard,
+  ShiftOtherSupervisorsCard,
+  ShiftSiteCard,
+  ShiftSummaryCard,
+} from '@/features/coordinator/components/ShiftDetailCards'
+import {
   myPastSupervisions,
   pastSupervisionLabel,
-  supervisorsLabels,
   takeSupervisionBlock,
 } from '@/features/coordinator/shifts'
-
-const STATE_VARIANTS = {
-  in_progress: 'primary',
-  pending: 'neutral',
-  finished: 'success',
-} as const
 
 /**
  * SUP-03 · Detalle del turno (P24.2, CJ-02 a CJ-08, CJ-26, CJ-27): datos del
@@ -130,17 +119,6 @@ export default function SupervisorShiftPage() {
     )
   }
 
-  const siteInfo: SiteInfoData = {
-    address: shift.siteAddress ?? shift.siteName,
-    city: shift.siteCity,
-    latitude: shift.siteLatitude,
-    longitude: shift.siteLongitude,
-    accessInstructions: shift.accessInstructions,
-    buildingHours: shift.buildingHours,
-    phoneRestricted: shift.phoneRestricted,
-    photosNotAllowed: shift.photosNotAllowed,
-    restrictionsNotes: shift.restrictionsNotes,
-  }
   const site =
     shift.siteLatitude != null && shift.siteLongitude != null
       ? {
@@ -149,10 +127,6 @@ export default function SupervisorShiftPage() {
           name: shift.siteName,
         }
       : null
-  const others = shift.supervisors.filter((s) => !s.isMe)
-  const mine = shift.supervisors.find(
-    (s) => s.isMe && s.status === 'in_progress' && s.checkOutAt == null,
-  )
   const myOpenSupervisionId =
     shift.mySupervisionStatus === 'in_progress' ? shift.mySupervisionId : null
 
@@ -193,102 +167,22 @@ export default function SupervisorShiftPage() {
 
   return (
     <div className="flex flex-1 flex-col gap-4">
-      <Card>
-        <CardHeader className="items-start justify-between">
-          <div className="min-w-0">
-            <CardTitle>{shift.clientName}</CardTitle>
-            <p className="text-[12px] text-text-3">{shift.siteName}</p>
-          </div>
-          <Badge variant={STATE_VARIANTS[effectiveShiftState(shift)]} dot>
-            {SHIFT_STATE_LABELS[effectiveShiftState(shift)]}
-          </Badge>
-        </CardHeader>
-        <CardContent>
-          <p className="text-[13px] text-text-2">
-            {formatSupervisionRange({
-              startTime: shift.startTime,
-              endTime: shift.endTime,
-              shiftOpenEnded: shift.openEnded,
-            })}
-          </p>
-          {myOpenSupervisionId && (
-            <Link
-              to={`/sup/supervisiones/${myOpenSupervisionId}`}
-              className="flex min-h-11 items-center text-[13px] font-semibold text-primary underline-offset-2 hover:underline"
-            >
-              Ir a mi supervisión
-            </Link>
-          )}
-          {/* P25.4 (IS-28): retiro de insumos con este turno ya elegido. */}
-          <WithdrawShortcut shiftId={shift.shiftId} base="/sup" />
-        </CardContent>
-      </Card>
+      <ShiftSummaryCard shift={shift}>
+        {myOpenSupervisionId && (
+          <Link
+            to={`/sup/supervisiones/${myOpenSupervisionId}`}
+            className="flex min-h-11 items-center text-[13px] font-semibold text-primary underline-offset-2 hover:underline"
+          >
+            Ir a mi supervisión
+          </Link>
+        )}
+        {/* P25.4 (IS-28): retiro de insumos con este turno ya elegido. */}
+        <WithdrawShortcut shiftId={shift.shiftId} base="/sup" />
+      </ShiftSummaryCard>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Sede</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <SiteInfo site={siteInfo} />
-        </CardContent>
-      </Card>
-
-      <Card>
-        <CardHeader>
-          <CardTitle>Empleados del turno</CardTitle>
-        </CardHeader>
-        <CardContent className="flex flex-col gap-3">
-          {shift.assignedEmployees.length === 0 ? (
-            <p className="text-[12.5px] text-text-3">
-              Este turno no tiene empleados asignados.
-            </p>
-          ) : (
-            shift.assignedEmployees.map((employee) => (
-              <div
-                key={employee.assignmentId}
-                className="flex items-center justify-between gap-2"
-              >
-                <PersonCell
-                  id={employee.employeeId}
-                  name={`${employee.firstName} ${employee.lastName}`.trim()}
-                  subtitle={
-                    employee.checkInAt
-                      ? `Inicio: ${formatTime(employee.checkInAt)}`
-                      : undefined
-                  }
-                />
-                <StatusBadge domain="assignment" status={employee.status} />
-              </div>
-            ))
-          )}
-        </CardContent>
-      </Card>
-
-      <Card>
-        <CardHeader>
-          <CardTitle>Quién más lo supervisa</CardTitle>
-        </CardHeader>
-        <CardContent className="flex flex-col gap-1">
-          {others.length === 0 ? (
-            <p className="text-[12.5px] text-text-3">
-              Ningún otro coordinador lo supervisa por ahora.
-            </p>
-          ) : (
-            supervisorsLabels({ ...shift, supervisors: others }, true).map(
-              (label) => (
-                <p key={label} className="text-[13px] text-text-2">
-                  {label}
-                </p>
-              ),
-            )
-          )}
-          {mine && (
-            <p className="text-[12px] text-text-3">
-              Vos lo estás supervisando.
-            </p>
-          )}
-        </CardContent>
-      </Card>
+      <ShiftSiteCard shift={shift} />
+      <ShiftEmployeesCard shift={shift} />
+      <ShiftOtherSupervisorsCard shift={shift} />
 
       {past.length > 0 && (
         <Card>

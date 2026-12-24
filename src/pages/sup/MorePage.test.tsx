@@ -54,6 +54,10 @@ describe('SupervisorMorePage (SUP-09)', () => {
       'href',
       '/sup/proximos',
     )
+    expect(screen.getByText('Empleados').closest('a')).toHaveAttribute(
+      'href',
+      '/sup/empleados',
+    )
     expect(screen.getByText('Mi perfil')).toBeInTheDocument()
     expect(screen.getByText('Cerrar sesión')).toBeInTheDocument()
     expect(screen.queryByText('Mis servicios')).not.toBeInTheDocument()

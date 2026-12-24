@@ -1,7 +1,11 @@
 // @vitest-environment jsdom
 import { act, renderHook } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { useLivePosition } from './useLivePosition'
+import {
+  AUTO_RETRY_BASE_MS,
+  AUTO_RETRY_MAX_MS,
+  useLivePosition,
+} from './useLivePosition'
 
 /** Geolocalización simulada: el test dispara lecturas y errores a mano. */
 function mockGeolocation() {
@@ -250,5 +254,112 @@ describe('useLivePosition', () => {
     expect(result.current.lastErrorCode).toBeNull()
     act(() => geo.emit(25))
     expect(result.current.state).toBe('ready')
+  })
+
+  describe('reintento automático (P45.4, D-18)', () => {
+    it('ante falta de señal (2) reintenta solo con espera creciente y conserva el código', () => {
+      const geo = mockGeolocation()
+      const { result } = renderHook(() => useLivePosition())
+      expect(geo.watchPosition).toHaveBeenCalledTimes(1)
+
+      act(() => geo.fail(2))
+      expect(result.current.state).toBe('unavailable')
+      expect(result.current.lastErrorCode).toBe(2)
+
+      act(() => {
+        vi.advanceTimersByTime(AUTO_RETRY_BASE_MS - 1)
+      })
+      expect(geo.watchPosition).toHaveBeenCalledTimes(1)
+      act(() => {
+        vi.advanceTimersByTime(1)
+      })
+      expect(geo.watchPosition).toHaveBeenCalledTimes(2)
+      // Sin parpadeo: el aviso y el código siguen hasta que llegue una lectura.
+      expect(result.current.state).toBe('unavailable')
+      expect(result.current.lastErrorCode).toBe(2)
+
+      // Segundo fallo: la espera se duplica.
+      act(() => geo.fail(3))
+      expect(result.current.lastErrorCode).toBe(3)
+      act(() => {
+        vi.advanceTimersByTime(AUTO_RETRY_BASE_MS * 2 - 1)
+      })
+      expect(geo.watchPosition).toHaveBeenCalledTimes(2)
+      act(() => {
+        vi.advanceTimersByTime(1)
+      })
+      expect(geo.watchPosition).toHaveBeenCalledTimes(3)
+
+      // Llega una lectura: se limpia el error y no se reintenta más.
+      act(() => geo.emit(30))
+      expect(result.current.state).toBe('ready')
+      expect(result.current.lastErrorCode).toBeNull()
+      act(() => {
+        vi.advanceTimersByTime(AUTO_RETRY_MAX_MS * 2)
+      })
+      expect(geo.watchPosition).toHaveBeenCalledTimes(3)
+    })
+
+    it('con el permiso negado no reintenta', () => {
+      const geo = mockGeolocation()
+      const { result } = renderHook(() => useLivePosition())
+      act(() => geo.fail(1))
+      act(() => {
+        vi.advanceTimersByTime(AUTO_RETRY_MAX_MS * 3)
+      })
+      expect(geo.watchPosition).toHaveBeenCalledTimes(1)
+      expect(result.current.state).toBe('denied')
+    })
+
+    it('no pierde una lectura buena si la búsqueda falla después', () => {
+      const geo = mockGeolocation()
+      const { result } = renderHook(() => useLivePosition())
+      act(() => geo.emit(40))
+      act(() => geo.fail(3))
+      act(() => {
+        vi.advanceTimersByTime(AUTO_RETRY_BASE_MS)
+      })
+      expect(result.current.position?.accuracyM).toBe(40)
+      expect(result.current.state).toBe('ready')
+    })
+
+    it('reintenta enseguida al volver a primer plano o recuperar la conexión', () => {
+      const geo = mockGeolocation()
+      renderHook(() => useLivePosition())
+      act(() => geo.fail(2))
+      expect(geo.watchPosition).toHaveBeenCalledTimes(1)
+
+      act(() => {
+        document.dispatchEvent(new Event('visibilitychange'))
+      })
+      expect(geo.watchPosition).toHaveBeenCalledTimes(2)
+
+      act(() => geo.fail(2))
+      act(() => {
+        window.dispatchEvent(new Event('online'))
+      })
+      expect(geo.watchPosition).toHaveBeenCalledTimes(3)
+    })
+
+    it('sin fallos no reintenta al volver a primer plano', () => {
+      const geo = mockGeolocation()
+      renderHook(() => useLivePosition())
+      act(() => {
+        document.dispatchEvent(new Event('visibilitychange'))
+      })
+      expect(geo.watchPosition).toHaveBeenCalledTimes(1)
+    })
+
+    it('al desmontar cancela el reintento y quita los escuchas', () => {
+      const geo = mockGeolocation()
+      const { unmount } = renderHook(() => useLivePosition())
+      act(() => geo.fail(2))
+      unmount()
+      act(() => {
+        vi.advanceTimersByTime(AUTO_RETRY_MAX_MS * 2)
+        window.dispatchEvent(new Event('online'))
+      })
+      expect(geo.watchPosition).toHaveBeenCalledTimes(1)
+    })
   })
 })

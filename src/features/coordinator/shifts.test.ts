@@ -8,6 +8,7 @@ import {
   splitTodayShifts,
   supervisorsLabels,
   takeSupervisionBlock,
+  missingStaffLabel,
 } from './shifts'
 import { makeTodayShift, makeWorkday, makeWorkdaySupervision } from './fixtures'
 
@@ -351,5 +352,29 @@ describe('sortShifts con la hora (CJ-25)', () => {
       'manana',
       'tarde',
     ])
+  })
+})
+
+describe('missingStaffLabel (P45.4, D-20)', () => {
+  const withStaff = (required: number | null, assigned: number) =>
+    makeTodayShift({
+      requiredStaff: required,
+      assignedEmployees: Array.from({ length: assigned }, (_, i) => ({
+        assignmentId: `a${i}`,
+        employeeId: `e${i}`,
+        firstName: 'X',
+        lastName: 'Y',
+        status: 'expected' as const,
+        checkInAt: null,
+        checkOutAt: null,
+      })),
+    })
+
+  it('singular, plural y sin aviso', () => {
+    expect(missingStaffLabel(withStaff(2, 1))).toBe('Falta cubrir 1 lugar')
+    expect(missingStaffLabel(withStaff(4, 1))).toBe('Faltan cubrir 3 lugares')
+    expect(missingStaffLabel(withStaff(2, 2))).toBeNull()
+    expect(missingStaffLabel(withStaff(1, 3))).toBeNull()
+    expect(missingStaffLabel(withStaff(null, 0))).toBeNull()
   })
 })
