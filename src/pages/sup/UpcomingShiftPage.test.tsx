@@ -58,6 +58,8 @@ describe('SupervisorUpcomingShiftPage', () => {
     )
     expect(screen.getByText('Banco Sur')).toBeVisible()
     expect(screen.getByText('Casa Central')).toBeVisible()
+    // La fecha sale del turno, no de la dirección.
+    expect(screen.getByText(/^Sábado 26 de diciembre · /)).toBeVisible()
     expect(screen.getAllByText('Ana Ruiz').length).toBeGreaterThan(0)
     expect(screen.getByText('Faltan cubrir 2 lugares')).toBeVisible()
     expect(screen.getByText('Quién más lo supervisa')).toBeVisible()

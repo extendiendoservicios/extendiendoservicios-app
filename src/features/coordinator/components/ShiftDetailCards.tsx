@@ -48,10 +48,13 @@ export function siteInfoOf(shift: TodayShift): SiteInfoData {
 export function ShiftSummaryCard({
   shift,
   showState = true,
+  dateLabel,
   children,
 }: {
   shift: TodayShift
   showState?: boolean
+  /** Fecha del turno con el día de la semana; solo para turnos de otro día. */
+  dateLabel?: string
   children?: ReactNode
 }) {
   const state = effectiveShiftState(shift)
@@ -70,6 +73,7 @@ export function ShiftSummaryCard({
       </CardHeader>
       <CardContent>
         <p className="text-[13px] text-text-2">
+          {dateLabel ? `${dateLabel} · ` : ''}
           {formatSupervisionRange({
             startTime: shift.startTime,
             endTime: shift.endTime,

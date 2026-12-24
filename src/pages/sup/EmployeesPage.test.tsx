@@ -38,6 +38,14 @@ const render = (entry = '/sup/empleados') =>
 describe('SupervisorEmployeesPage', () => {
   afterEach(() => vi.restoreAllMocks())
 
+  it('el buscador dibuja la lupa dentro de su propio contenedor', () => {
+    mockList(ROWS)
+    render()
+    const input = screen.getByLabelText('Buscar empleado')
+    const box = input.parentElement as HTMLElement
+    expect(box.querySelector('svg[aria-hidden="true"]')).not.toBeNull()
+  })
+
   it('lista por legajo, con el legajo, la marca de coordinador y el enlace al calendario', () => {
     mockList(ROWS)
     render()

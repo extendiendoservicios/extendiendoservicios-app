@@ -26,20 +26,15 @@ export default function SupervisorEmployeesPage() {
 
   return (
     <div className="flex flex-col gap-3">
-      <div className="relative">
-        <Search
-          aria-hidden="true"
-          className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-text-3"
-        />
-        <Input
-          type="search"
-          value={q}
-          onChange={(event) => changeQuery(event.target.value)}
-          placeholder="Buscar por nombre o legajo"
-          aria-label="Buscar empleado"
-          className="min-h-11 pl-9"
-        />
-      </div>
+      <Input
+        mobile
+        type="search"
+        icon={Search}
+        value={q}
+        onChange={(event) => changeQuery(event.target.value)}
+        placeholder="Buscar por nombre o legajo"
+        aria-label="Buscar empleado"
+      />
 
       {query.isError ? (
         <Alert variant="crit">

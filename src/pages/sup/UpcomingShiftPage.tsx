@@ -11,7 +11,7 @@ import {
   ShiftSiteCard,
   ShiftSummaryCard,
 } from '@/features/coordinator/components/ShiftDetailCards'
-import { monthOf, monthRange } from '@/features/upcomingDays/dates'
+import { dayLabel, monthOf, monthRange } from '@/features/upcomingDays/dates'
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/
 
@@ -48,7 +48,11 @@ export default function SupervisorUpcomingShiftPage() {
   } else {
     body = (
       <>
-        <ShiftSummaryCard shift={shift} showState={false} />
+        <ShiftSummaryCard
+          shift={shift}
+          showState={false}
+          dateLabel={capitalize(dayLabel(shift.shiftDate))}
+        />
         <ShiftSiteCard shift={shift} />
         <ShiftEmployeesCard shift={shift} consultOnly />
         <ShiftOtherSupervisorsCard shift={shift} />
@@ -67,6 +71,10 @@ export default function SupervisorUpcomingShiftPage() {
       </ActionBar>
     </div>
   )
+}
+
+function capitalize(text: string): string {
+  return text.charAt(0).toUpperCase() + text.slice(1)
 }
 
 function NotFound() {
