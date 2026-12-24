@@ -80,6 +80,17 @@ export const supervisorRoutes: RouteObject[] = [
     },
   },
   {
+    // P45.4 (D-19): detalle de solo consulta de un turno de otro día. La fecha
+    // va en `?dia=`; el padre lógico es Próximos días.
+    path: 'proximos/:shiftId',
+    ...lazyPage(() => import('@/pages/sup/UpcomingShiftPage')),
+    handle: {
+      screenId: 'SUP-11',
+      title: 'Turno de otro día',
+      subtitle: 'Horario, sede y personal asignado',
+    },
+  },
+  {
     path: 'historial',
     ...lazyPage(() => import('@/pages/sup/HistoryPage')),
     handle: {

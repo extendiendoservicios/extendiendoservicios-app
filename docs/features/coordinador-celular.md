@@ -85,10 +85,25 @@ del día elegido (`UpcomingShiftsList`):
   `src/api/supervisorToday.ts`; el servidor recorta a mañana..hoy + 60). Clave de consulta por mes.
 - Detalle del día: «Mis sedes» y «Otras sedes» con los mismos componentes de «Hoy» (`ShiftsBlock`, en modo `consultOnly`)
   y el buscador por cliente o sede en «Otras sedes».
-- Solo consulta: las tarjetas no llevan enlace, ni estado, ni «Supervisar». El turno se toma el día.
+- El día elegido vive en la dirección (`?dia=2026-12-26`, `useUpcomingDay`): «Volver» desde un detalle regresa al mismo día.
+- Cada tarjeta (P45.4, D-19, D-20) nombra a los empleados además de la cantidad y avisa «Falta cubrir 1 lugar» / «Faltan
+  cubrir N lugares» (`missingStaffLabel`). Sin estado ni «Supervisar»: el turno se toma el día.
+- Tocar una tarjeta abre SUP-11 (`/sup/proximos/:shiftId?dia=AAAA-MM-DD`, `UpcomingShiftPage`), solo de consulta: horario,
+  sede, empleados asignados y otros coordinadores. Sin «Supervisar», sin retiro de insumos y sin pedir la ubicación.
+  Reutiliza las tarjetas de SUP-03 (`ShiftDetailCards`). Con la fecha en la dirección se puede entrar directo o recargar;
+  el botón «Volver a Próximos días» usa el historial o, si se entró directo, va a `/sup/proximos?dia=…`.
 - Si la persona también es empleada, arriba van «Tus servicios» de ese día (`get_my_services`, `fetchMyServices` en
   `src/api/myDay.ts`, `UpcomingRow`).
 - Estado vacío por día: «No hay turnos el miércoles 25 de noviembre».
+
+## Ubicación con señal deficiente (P45.4, D-18)
+
+- Jornada (`WorkdayBar`): `searchPositionWithFallback` (`src/lib/geolocation.ts`) pide alta precisión y, a la vez, Wi-Fi o
+  antenas; resuelve apenas hay una lectura de 100 m o mejor, o a los 15 s con la mejor que haya. Mientras busca muestra
+  «Buscando tu ubicación…» y «Registrar sin esperar». Nunca rechaza ni bloquea, y un doble toque no registra dos veces.
+- Fichajes de servicios y supervisiones (`useLivePosition`): si la búsqueda falla por falta de señal o por tiempo, reintenta
+  sola mientras la pantalla está abierta (espera de 10 s, 20 s, 40 s, tope 60 s), y de inmediato al volver a primer plano o
+  recuperar la conexión. Con el permiso negado no reintenta. No pierde la mejor lectura ni cambia los avisos.
 
 ## «Supervisar», «Descartar» y «Cerrar»
 

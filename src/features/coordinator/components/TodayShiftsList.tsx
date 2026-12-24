@@ -13,6 +13,7 @@ import { formatSupervisionRange } from '@/features/employee/shiftRange'
 import {
   SHIFT_STATE_LABELS,
   effectiveShiftState,
+  missingStaffLabel,
   myPastSupervisions,
   pastSupervisionLabel,
   splitTodayShifts,
@@ -108,8 +109,8 @@ export function TodayShiftsList() {
 
 /**
  * Un bloque de turnos («Mis sedes» u «Otras sedes»). Con `consultOnly` (SUP-10,
- * «Próximos días») las tarjetas son solo de consulta: sin enlace al turno ni
- * «Supervisar», porque el turno se toma el día.
+ * «Próximos días») las tarjetas abren un detalle de solo consulta (P45.4,
+ * D-19): sin «Supervisar», porque el turno se toma el día.
  */
 export function ShiftsBlock({
   title,
@@ -184,6 +185,11 @@ function ShiftCard({
     supervisors: shift.supervisors.filter((s) => !past.includes(s)),
   })
   const employeesCount = shift.assignedEmployees.length
+  // P45.4 (D-20): en Próximos días la tarjeta nombra a los empleados y avisa si faltan lugares.
+  const employeeNames = shift.assignedEmployees
+    .map((e) => `${e.firstName} ${e.lastName}`.trim())
+    .join(', ')
+  const missingLabel = missingStaffLabel(shift)
   const card = (
     <Card>
       <CardContent className="flex flex-col gap-[6px]">
@@ -208,11 +214,21 @@ function ShiftCard({
           })}
         </p>
         {employeesCount > 0 && (
-          <p className="flex items-center gap-[6px] text-[11.5px] text-text-3">
-            <Users aria-hidden="true" className="size-[13px] shrink-0" />
-            <span className="truncate">
-              {employeesCount} {employeesCount === 1 ? 'empleado' : 'empleados'}
+          <p className="flex items-start gap-[6px] text-[11.5px] text-text-3">
+            <Users
+              aria-hidden="true"
+              className="mt-[2px] size-[13px] shrink-0"
+            />
+            <span>
+              {consultOnly
+                ? `${employeesCount} ${employeesCount === 1 ? 'empleado' : 'empleados'}: ${employeeNames}`
+                : `${employeesCount} ${employeesCount === 1 ? 'empleado' : 'empleados'}`}
             </span>
+          </p>
+        )}
+        {consultOnly && missingLabel && (
+          <p className="text-[11.5px] font-semibold text-warning-800">
+            {missingLabel}
           </p>
         )}
         {past.map((s) => (
@@ -238,7 +254,16 @@ function ShiftCard({
     </Card>
   )
   if (consultOnly) {
-    return <div data-testid="upcoming-shift">{card}</div>
+    // P45.4 (D-19): abre el detalle de consulta; la fecha va en la dirección.
+    return (
+      <Link
+        to={`/sup/proximos/${shift.shiftId}?dia=${shift.shiftDate}`}
+        data-testid="upcoming-shift"
+        className="block"
+      >
+        {card}
+      </Link>
+    )
   }
   return (
     <Link to={`/sup/turnos/${shift.shiftId}`} className="block">

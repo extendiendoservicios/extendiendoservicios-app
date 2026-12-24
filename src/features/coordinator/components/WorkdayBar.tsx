@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { Pause, Play, RotateCcw, Square } from 'lucide-react'
 import { Alert, AlertDescription } from '@/components/ui/alert'
@@ -15,7 +15,11 @@ import {
 } from '@/components/ui/dialog'
 import { Textarea } from '@/components/ui/textarea'
 import { formatMinutes, formatTime } from '@/lib/format'
-import { getCurrentPositionSafe } from '@/lib/geolocation'
+import {
+  searchPositionWithFallback,
+  type GeolocationCoords,
+  type PositionSearch,
+} from '@/lib/geolocation'
 import {
   useTodayWorkdayQuery,
   useWorkdayActionMutation,
@@ -65,7 +69,9 @@ interface PendingAction {
  * el consentimiento (o el texto cambió) se muestra primero el texto de la
  * empresa; si la persona no acepta, niega el permiso o la posición no llega a
  * tiempo, el evento se registra igual, sin coordenadas (ADR-009, CJ-21). Las
- * coordenadas no se muestran.
+ * coordenadas no se muestran. P45.4 (D-18a): la búsqueda usa alta precisión
+ * con respaldo de Wi-Fi o antenas, hasta 15 s, con «Buscando tu ubicación…»
+ * y un botón para registrar sin esperar (usa la mejor lectura que haya).
  *
  * La hora de cada evento y los minutos netos son los del servidor. El contador
  * (`WorkdayCounter`, con segundos) solo suma lo transcurrido desde la última
@@ -83,6 +89,10 @@ export function WorkdayBar() {
   const consent = useLocationConsent()
   const online = useOnlineStatus()
   const [busyAction, setBusyAction] = useState<WorkdayAction | null>(null)
+  // P45.4 (D-18a): búsqueda de posición en curso y traba contra el doble toque.
+  const [searching, setSearching] = useState(false)
+  const searchRef = useRef<PositionSearch | null>(null)
+  const inFlight = useRef(false)
   const [error, setError] = useState<string | null>(null)
   const [consentFor, setConsentFor] = useState<PendingAction | null>(null)
   const [pauseOpen, setPauseOpen] = useState(false)
@@ -120,15 +130,28 @@ export function WorkdayBar() {
     reason: string | null,
     withPosition: boolean,
   ) {
+    if (inFlight.current) return
+    inFlight.current = true
     setError(null)
     setBusyAction(action)
     try {
-      const coords = withPosition ? await getCurrentPositionSafe() : null
+      let coords: GeolocationCoords | null = null
+      if (withPosition) {
+        const search = searchPositionWithFallback()
+        searchRef.current = search
+        setSearching(true)
+        coords = await search.promise
+        searchRef.current = null
+        setSearching(false)
+      }
       await mutation.mutateAsync({ action, coords, reason })
     } catch (mutationError) {
       setError(coordinatorErrorMessage(mutationError, ACTION_ERROR_FALLBACK))
     } finally {
+      searchRef.current = null
+      setSearching(false)
       setBusyAction(null)
+      inFlight.current = false
     }
   }
 
@@ -220,6 +243,21 @@ export function WorkdayBar() {
           <Alert variant="warn">
             <AlertDescription>
               Estás sin conexión. Conectate para poder registrar.
+            </AlertDescription>
+          </Alert>
+        )}
+
+        {searching && (
+          <Alert variant="info">
+            <AlertDescription className="flex flex-col gap-2">
+              <span>Buscando tu ubicación…</span>
+              <Button
+                size="mobile"
+                variant="ghost"
+                onClick={() => searchRef.current?.skip()}
+              >
+                Registrar sin esperar
+              </Button>
             </AlertDescription>
           </Alert>
         )}
