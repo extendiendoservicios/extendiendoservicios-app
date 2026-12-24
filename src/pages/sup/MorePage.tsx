@@ -4,6 +4,7 @@ import {
   Briefcase,
   CalendarDays,
   ChevronRight,
+  Users,
   Download,
   LogOut,
   Megaphone,
@@ -32,6 +33,7 @@ export default function SupervisorMorePage() {
     <div className="flex flex-col gap-4">
       <div className="overflow-hidden rounded-xl border border-border bg-surface">
         <MoreRow to="/sup/proximos" icon={CalendarDays} label="Próximos días" />
+        <MoreRow to="/sup/empleados" icon={Users} label="Empleados" />
         <MoreRow to="/perfil" icon={User} label="Mi perfil" />
         <MoreRow to="/sup/anuncios" icon={Megaphone} label="Anuncios" />
         {isEmployee && (

@@ -91,6 +91,27 @@ export const supervisorRoutes: RouteObject[] = [
     },
   },
   {
+    // P45.5 (OT-05, D-21 a D-24): empleados activos y su calendario, de solo lectura.
+    path: 'empleados',
+    ...lazyPage(() => import('@/pages/sup/EmployeesPage')),
+    handle: {
+      screenId: 'SUP-12',
+      title: 'Empleados',
+      subtitle: 'Empleados activos y su calendario',
+      keepTabbar: true,
+      activeTab: '/sup/mas',
+    },
+  },
+  {
+    path: 'empleados/:profileId',
+    ...lazyPage(() => import('@/pages/sup/EmployeeCalendarPage')),
+    handle: {
+      screenId: 'SUP-13',
+      title: 'Calendario del empleado',
+      subtitle: 'Turnos, feriados y licencias del mes',
+    },
+  },
+  {
     path: 'historial',
     ...lazyPage(() => import('@/pages/sup/HistoryPage')),
     handle: {

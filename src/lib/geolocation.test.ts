@@ -159,6 +159,51 @@ describe('searchPositionWithFallback (P45.4, D-18a)', () => {
     expect(await search.promise).toBeNull()
   })
 
+  it('dos avisos «sin señal» del GPS no cortan la búsqueda de Wi-Fi/antenas', async () => {
+    vi.useFakeTimers()
+    const { handlers } = stubGeo()
+    const search = searchPositionWithFallback(15_000)
+    let done = false
+    void search.promise.then(() => (done = true))
+    const noSignal = { code: 2 } as GeolocationPositionError
+    handlers.watch![1](noSignal)
+    handlers.watch![1](noSignal)
+    await vi.advanceTimersByTimeAsync(1_000)
+    expect(done).toBe(false)
+    // La otra fuente responde con una lectura imprecisa: se usa al vencer el plazo.
+    handlers.current![0](reading(600))
+    await vi.advanceTimersByTimeAsync(14_000)
+    expect(await search.promise).toMatchObject({ accuracyM: 600 })
+  })
+
+  it('corta cuando fallan las dos fuentes por falta de señal', async () => {
+    const { handlers } = stubGeo()
+    const search = searchPositionWithFallback()
+    handlers.watch![1]({ code: 2 } as GeolocationPositionError)
+    handlers.current![1]({ code: 3 } as GeolocationPositionError)
+    expect(await search.promise).toBeNull()
+  })
+
+  it('una fuente que se recupera deja de contar como fallida', async () => {
+    vi.useFakeTimers()
+    const { handlers } = stubGeo()
+    const search = searchPositionWithFallback(15_000)
+    let done = false
+    void search.promise.then(() => (done = true))
+    handlers.watch![1]({ code: 2 } as GeolocationPositionError)
+    handlers.watch![0](reading(500))
+    handlers.current![1]({ code: 3 } as GeolocationPositionError)
+    await vi.advanceTimersByTimeAsync(1_000)
+    expect(done).toBe(false)
+  })
+
+  it('el permiso negado corta enseguida, sin esperar a la otra fuente', async () => {
+    const { handlers } = stubGeo()
+    const search = searchPositionWithFallback()
+    handlers.watch![1]({ code: 1 } as GeolocationPositionError)
+    expect(await search.promise).toBeNull()
+  })
+
   it('nunca rechaza: sin API o con throw síncrono devuelve null', async () => {
     vi.stubGlobal('navigator', {})
     expect(await searchPositionWithFallback().promise).toBeNull()

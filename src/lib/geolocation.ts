@@ -131,8 +131,10 @@ export function searchPositionWithFallback(
     let best: GeolocationCoords | null = null
     let watchId: number | null = null
     let settled = false
-    let failures = 0
-    let started = 0
+    // Una falla por fuente (GPS y Wi-Fi/antenas): watchPosition puede avisar
+    // «sin señal» varias veces y eso no debe cortar la otra búsqueda.
+    const failed = { watch: false, current: false }
+    const started = { watch: false, current: false }
     const timer = setTimeout(() => finish(), totalMs)
 
     function finish() {
@@ -158,33 +160,59 @@ export function searchPositionWithFallback(
       if (!best || reading.accuracyM <= best.accuracyM) best = reading
       if (best.accuracyM <= GOOD_ENOUGH_ACCURACY_M) finish()
     }
-    const onError = () => {
-      failures += 1
-      // Las dos búsquedas fallaron: no hay nada que esperar.
-      if (failures >= started) finish()
-    }
+    const readingFrom =
+      (source: 'watch' | 'current') => (position: GeolocationPosition) => {
+        // Una fuente que se recupera deja de contar como fallida.
+        failed[source] = false
+        onReading(position)
+      }
+    const errorFrom =
+      (source: 'watch' | 'current') => (error?: GeolocationPositionError) => {
+        if (settled) return
+        // Permiso negado: ninguna fuente va a andar, no hay nada que esperar.
+        if (error?.code === 1) {
+          finish()
+          return
+        }
+        failed[source] = true
+        // Fallaron todas las fuentes que arrancaron: tampoco hay que esperar.
+        const sources = (['watch', 'current'] as const).filter(
+          (key) => started[key],
+        )
+        if (sources.length > 0 && sources.every((key) => failed[key])) finish()
+      }
 
+    started.watch = true
     try {
-      watchId = geolocation.watchPosition(onReading, onError, {
-        enableHighAccuracy: true,
-        maximumAge: 0,
-        timeout: totalMs,
-      })
-      started += 1
+      watchId = geolocation.watchPosition(
+        readingFrom('watch'),
+        errorFrom('watch'),
+        {
+          enableHighAccuracy: true,
+          maximumAge: 0,
+          timeout: totalMs,
+        },
+      )
     } catch {
+      started.watch = false
       // Sin GPS: sigue el respaldo.
     }
+    started.current = true
     try {
-      geolocation.getCurrentPosition(onReading, onError, {
-        enableHighAccuracy: false,
-        maximumAge: 60_000,
-        timeout: totalMs,
-      })
-      started += 1
+      geolocation.getCurrentPosition(
+        readingFrom('current'),
+        errorFrom('current'),
+        {
+          enableHighAccuracy: false,
+          maximumAge: 60_000,
+          timeout: totalMs,
+        },
+      )
     } catch {
+      started.current = false
       // Sin respaldo: sigue solo el GPS.
     }
-    if (started === 0) finish()
+    if (!started.watch && !started.current) finish()
   })
   return { promise, skip: () => skipNow() }
 }
