@@ -146,15 +146,15 @@ function TargetPlanView({
       {!plan.needsTimes && target.kind === 'in_progress' && (
         <p className="flex items-start gap-2 text-[12px] text-text-3">
           <Info aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />
-          Ese turno está en curso: {employeeName} queda asignada y ficha
-          normalmente.
+          Ese turno está en curso: la asignación de {employeeName} queda cargada
+          y se ficha normalmente.
         </p>
       )}
       {target.kind === 'future' && (
         <p className="flex items-start gap-2 text-[12px] text-text-3">
           <Info aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />
-          Ese turno todavía no empezó: {employeeName} queda asignada y ficha
-          normalmente.
+          Ese turno todavía no empezó: la asignación de {employeeName} queda
+          cargada y se ficha normalmente.
         </p>
       )}
     </div>

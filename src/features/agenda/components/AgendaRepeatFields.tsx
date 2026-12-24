@@ -175,12 +175,6 @@ function AgendaRepeatPreview({
           .
         </p>
       )}
-      {preview.openEnded && (
-        <p className="text-[12px] text-text-3">
-          Sin fecha de fin: la app va agregando los siguientes sola, cada día,
-          para tener siempre cargados los próximos 12 meses.
-        </p>
-      )}
     </div>
   )
 }
@@ -266,8 +260,8 @@ function AgendaRepeatFields({
           </label>
           {value.openEnded && (
             <p className="text-[12px] text-text-3">
-              La app va agregando los siguientes sola: siempre quedan cargados
-              los próximos 12 meses.
+              La app va agregando los siguientes sola, cada día: siempre quedan
+              cargados los próximos 12 meses.
             </p>
           )}
         </>
@@ -278,7 +272,7 @@ function AgendaRepeatFields({
             Marcá los días ({value.dates.length} de{' '}
             {AGENDA_SERIES_MAX_CUSTOM_DATES})
           </FieldLabel>
-          <div className="self-start rounded-md border border-border">
+          <div className="w-full min-w-0 rounded-md border border-border">
             <Calendar
               mode="multiple"
               locale={esDayPicker}
@@ -286,7 +280,8 @@ function AgendaRepeatFields({
               selected={selectedDates}
               defaultMonth={isoToDate(startDay)}
               max={AGENDA_SERIES_MAX_CUSTOM_DATES}
-              className="max-md:[--cell-size:--spacing(10)]"
+              className="w-full max-md:[--cell-size:--spacing(10)]"
+              classNames={{ root: 'w-full' }}
               onSelect={(dates) =>
                 patch({ dates: (dates ?? []).map(localDateToIsoDate).sort() })
               }

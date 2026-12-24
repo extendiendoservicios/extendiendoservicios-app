@@ -158,8 +158,9 @@ function ShiftDetail({ shiftId }: ShiftDetailProps) {
     shift.status !== 'cancelled' && shift.status !== 'completed'
   // P45.2 (D-01): en un turno en curso, finalizado o cancelado la persona se
   // corrige con «Corregir asignación» (que ya incluye «Quitar del turno»): ahí
-  // no se muestra «Quitar» aparte. En uno sin empezar quedan las acciones de hoy.
-  const correctionMode = isCorrectionStatus(shift.status)
+  // no se muestra «Quitar» aparte. Lo mismo en uno «sin cubrir» o «asignado» cuyo
+  // horario ya empezó sin que nadie fichara. Antes de empezar quedan las de hoy.
+  const correctionMode = isCorrectionStatus(shift.status, shift.startsAt)
   const remainingSlots = shift.requiredStaff - shift.assignments.length
   // AJ2-09: «Sin salida» como en asistencia: presente en un turno «A terminar»
   // sin fin propio, con el día ya terminado.
@@ -301,7 +302,13 @@ function ShiftDetail({ shiftId }: ShiftDetailProps) {
           <EmptyState
             icon={Users}
             title="Todavía no hay nadie asignado"
-            description="Usá «Asignar empleado» para cubrir este turno."
+            description={
+              isEditable
+                ? 'Usá «Asignar empleado» para cubrir este turno.'
+                : shift.status === 'cancelled'
+                  ? 'El turno está cancelado y nadie quedó asignado.'
+                  : 'Nadie quedó asignado a este turno.'
+            }
           />
         ) : (
           <ul className="flex flex-col gap-2">
@@ -539,6 +546,7 @@ function ShiftDetail({ shiftId }: ShiftDetailProps) {
           assignmentId={correctTarget.id}
           employeeName={`${correctTarget.employeeFirstName} ${correctTarget.employeeLastName}`}
           shiftId={shift.id}
+          shiftDate={shift.shiftDate}
           open
           onOpenChange={(open) => {
             if (!open) {

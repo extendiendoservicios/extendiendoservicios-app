@@ -114,3 +114,81 @@ describe('assignment_corrected en ADM-31 (P45, D-09)', () => {
     ).toBe('Quitó del turno · Al cancelar el turno · Motivo: Se suspendió')
   })
 })
+
+describe('«Asignación corregida»: de qué turno salió y a cuál pasó (P45.2c, D-09)', () => {
+  const olivos = {
+    id: 'o1',
+    clientName: 'Clínica del Parque',
+    siteName: 'Olivos',
+    shiftDate: '2027-01-06',
+    startTime: '09:30:00',
+    endTime: '12:30:00',
+    openEnded: false,
+  }
+  const martinez = {
+    ...olivos,
+    id: 'm1',
+    siteName: 'Martínez',
+    startTime: '14:00:00',
+    endTime: '17:00:00',
+  }
+  const shifts = new Map([
+    ['o1', olivos],
+    ['m1', martinez],
+  ])
+  const event = (details: Record<string, unknown>) => ({
+    eventType: 'assignment_corrected' as const,
+    details,
+  })
+
+  it('nombra el turno de origen y el de destino', () => {
+    const text = describeSecurityEventDetail(
+      event({
+        action: 'move',
+        shift_id: 'o1',
+        target_shift_id: 'm1',
+        reason: 'Error',
+      }),
+      shifts,
+    )
+    expect(text).toContain(
+      'De Clínica del Parque · Olivos, mié 6 ene 09:30–12:30, a Clínica del Parque · Martínez, mié 6 ene 14:00–17:00',
+    )
+    expect(text).toContain('Motivo: Error')
+  })
+
+  it('al quitar sin destino nombra solo el turno de origen', () => {
+    const text = describeSecurityEventDetail(
+      event({ action: 'remove', shift_id: 'o1', target_shift_id: null }),
+      shifts,
+    )
+    expect(text).toBe(
+      'Quitó del turno · Del turno Clínica del Parque · Olivos, mié 6 ene 09:30–12:30',
+    )
+  })
+
+  it('un turno que ya no se puede leer sale como «un turno que ya no existe» y el resto sigue', () => {
+    const text = describeSecurityEventDetail(
+      event({
+        action: 'move',
+        shift_id: 'o1',
+        target_shift_id: 'borrado',
+        reason: 'Error',
+      }),
+      shifts,
+    )
+    expect(text).toContain('a un turno que ya no existe')
+    expect(text).toContain('Pasó a otro turno')
+    expect(text).toContain('Motivo: Error')
+  })
+
+  it('sin los turnos leídos (falló la consulta o todavía no llegó) queda el detalle de antes', () => {
+    const details = { action: 'move', shift_id: 'o1', target_shift_id: 'm1' }
+    expect(describeSecurityEventDetail(event(details))).toBe(
+      'Pasó a otro turno',
+    )
+    expect(
+      describeSecurityEventDetail(event(details), undefined),
+    ).not.toContain('De ')
+  })
+})

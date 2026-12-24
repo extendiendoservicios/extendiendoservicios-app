@@ -16,7 +16,6 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { SegmentedControl } from '@/components/SegmentedControl'
 import { Textarea } from '@/components/ui/textarea'
 import { isApiError } from '@/api/errors'
-import { todayInBuenosAires } from '@/features/employees/employeeLeaveStatus'
 import {
   confirmLabelFor,
   defaultOriginalChoice,
@@ -46,6 +45,8 @@ interface CorrectAssignmentDialogProps {
   employeeName: string
   /** Turno de donde sale la persona. */
   shiftId: string
+  /** Fecha del turno de origen (`YYYY-MM-DD`): desde ahí arranca la fecha del destino. */
+  shiftDate: string
   open: boolean
   onOpenChange: (open: boolean) => void
   /** Después de corregir; recibe a dónde se llevó la asignación, si se la pasó. */
@@ -66,6 +67,7 @@ function CorrectAssignmentContent({
   assignmentId,
   employeeName,
   shiftId,
+  shiftDate,
   onOpenChange,
   onCorrected,
 }: CorrectAssignmentDialogProps) {
@@ -73,7 +75,7 @@ function CorrectAssignmentContent({
   const originalId = useId()
   const [action, setAction] = useState<Action>('move')
   const [draft, setDraft] = useState<TargetDraft>(() =>
-    emptyTargetDraft(todayInBuenosAires()),
+    emptyTargetDraft(shiftDate),
   )
   const [reason, setReason] = useState('')
   const [originalChoice, setOriginalChoice] = useState<OriginalChoice | null>(
@@ -142,7 +144,7 @@ function CorrectAssignmentContent({
 
   return (
     <Dialog open onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-xl">
+      <DialogContent className="grid-cols-[minmax(0,1fr)] sm:max-w-xl">
         <DialogHeader>
           <DialogTitle>Corregir asignación de {employeeName}</DialogTitle>
           <DialogDescription>
@@ -152,7 +154,7 @@ function CorrectAssignmentContent({
           </DialogDescription>
         </DialogHeader>
 
-        <div className="flex flex-col gap-4">
+        <div className="flex min-w-0 flex-col gap-4">
           <SegmentedControl
             aria-label="Qué hacer con la asignación"
             mobile
@@ -265,7 +267,7 @@ function CorrectAssignmentContent({
           )}
         </div>
 
-        <DialogFooter>
+        <DialogFooter className="min-w-0 sm:flex-wrap">
           <Button
             type="button"
             variant="ghost"
@@ -276,6 +278,7 @@ function CorrectAssignmentContent({
           </Button>
           <Button
             type="button"
+            className="h-auto min-h-9 max-w-full min-w-0 py-2 text-center whitespace-normal"
             variant={
               action === 'remove' || cancelOriginal ? 'destructive' : 'primary'
             }

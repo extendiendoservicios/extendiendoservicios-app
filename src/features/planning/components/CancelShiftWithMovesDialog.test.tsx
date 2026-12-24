@@ -86,15 +86,20 @@ vi.mock('../correctionQueries', () => ({
 }))
 vi.mock('./CorrectionTargetPicker', () => ({
   CorrectionTargetPicker: (props: {
-    draft: { shiftId: string | null }
+    draft: { shiftId: string | null; searchDate: string; date: string }
     onChange: (draft: object) => void
   }) => (
-    <button
-      type="button"
-      onClick={() => props.onChange({ ...props.draft, shiftId: 't1' })}
-    >
-      Elegir destino
-    </button>
+    <>
+      <p data-testid="fechas">
+        {props.draft.searchDate}|{props.draft.date}
+      </p>
+      <button
+        type="button"
+        onClick={() => props.onChange({ ...props.draft, shiftId: 't1' })}
+      >
+        Elegir destino
+      </button>
+    </>
   ),
 }))
 vi.mock('react-router', async (importOriginal) => ({
@@ -117,7 +122,7 @@ function renderDialog(onCancelled = vi.fn(), onOpenChange = vi.fn()) {
   render(
     <CancelShiftWithMovesDialog
       shiftId="s1"
-      shiftDate="2026-12-23"
+      shiftDate="2026-10-19"
       open
       onOpenChange={onOpenChange}
       onCancelled={onCancelled}
@@ -145,6 +150,15 @@ beforeEach(() => {
 })
 
 describe('CancelShiftWithMovesDialog', () => {
+  it('al pasar a una persona, las fechas del destino arrancan en la del turno que se cancela', () => {
+    state.people = [person('a1', 'Ana')]
+    renderDialog()
+    fireEvent.click(screen.getByRole('radio', { name: 'Pasar a otro turno' }))
+    expect(screen.getByTestId('fechas')).toHaveTextContent(
+      '2026-10-19|2026-10-19',
+    )
+  })
+
   it('si falla la carga de personas avisa, ofrece reintentar y no deja confirmar', () => {
     state.isError = true
     renderDialog()

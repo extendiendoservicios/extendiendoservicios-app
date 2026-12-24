@@ -1,5 +1,6 @@
-import type { SecurityEventType } from '@/api/settings'
+import type { CorrectionShiftRef, SecurityEventType } from '@/api/settings'
 import { formatTime } from '@/lib/format'
+import { whenText, whereText } from '@/features/shifts/existingShift'
 
 /**
  * Etiquetas en español de `security_event_type` (ADM-31, USERS-016).
@@ -80,12 +81,15 @@ const DELETED_ENTITY_LABELS: Record<string, string> = {
  * necesita: «Cliente «ACME»»; el turno suma cliente y personas (D-07). Para el resto devuelve `null` (la celda muestra
  * un guion).
  */
-export function describeSecurityEventDetail(event: {
-  eventType: SecurityEventType
-  details: Record<string, unknown> | null
-}): string | null {
+export function describeSecurityEventDetail(
+  event: {
+    eventType: SecurityEventType
+    details: Record<string, unknown> | null
+  },
+  shifts?: CorrectionShiftLookup,
+): string | null {
   if (event.eventType === 'assignment_corrected' && event.details) {
-    return describeAssignmentCorrection(event.details)
+    return describeAssignmentCorrection(event.details, shifts)
   }
   if (event.eventType !== 'record_deleted' || !event.details) {
     return null
@@ -118,6 +122,59 @@ export function describeSecurityEventDetail(event: {
   return base
 }
 
+/** Turnos ya leídos, por id. Sin el mapa (todavía no llegó o falló) no se nombran los turnos. */
+export type CorrectionShiftLookup = ReadonlyMap<string, CorrectionShiftRef>
+
+const MISSING_SHIFT_TEXT = 'un turno que ya no existe'
+
+/** «Clínica del Parque · Olivos, mié 6 ene 09:30–12:30». */
+export function describeCorrectionShift(shift: CorrectionShiftRef): string {
+  const info = {
+    shiftId: shift.id,
+    clientName: shift.clientName,
+    siteName: shift.siteName,
+    shiftDate: shift.shiftDate,
+    startTime: shift.startTime,
+    endTime: shift.endTime,
+    openEnded: shift.openEnded,
+    serviceName: null,
+    assigned: [],
+  }
+  const where = whereText(info)
+  const when = whenText(info).replace(' · ', ' ')
+  return [where, when].filter((part) => part !== '').join(', ')
+}
+
+/**
+ * P45.2c (D-09): de qué turno salió la persona y a cuál pasó. Un id que no
+ * está en lo leído (turno eliminado o ilegible) se dice «un turno que ya no
+ * existe»; el resto del detalle sigue saliendo igual.
+ */
+function describeCorrectionRoute(
+  details: Record<string, unknown>,
+  shifts?: CorrectionShiftLookup,
+): string | null {
+  if (!shifts) {
+    return null
+  }
+  const text = (id: unknown): string | null => {
+    if (typeof id !== 'string' || id === '') {
+      return null
+    }
+    const shift = shifts.get(id)
+    return shift ? describeCorrectionShift(shift) : MISSING_SHIFT_TEXT
+  }
+  const from = text(details.shift_id)
+  const to = text(details.target_shift_id)
+  if (from && to) {
+    return `De ${from}, a ${to}`
+  }
+  if (from) {
+    return `Del turno ${from}`
+  }
+  return to ? `A ${to}` : null
+}
+
 /** Hora de un instante ISO en hora de Argentina, o `null` si no es una fecha válida. */
 function correctionTime(value: unknown): string | null {
   if (typeof value !== 'string' || Number.isNaN(Date.parse(value))) {
@@ -133,6 +190,7 @@ function correctionTime(value: unknown): string | null {
  */
 export function describeAssignmentCorrection(
   details: Record<string, unknown>,
+  shifts?: CorrectionShiftLookup,
 ): string {
   const parts: string[] = []
   const action = details.action
@@ -146,6 +204,10 @@ export function describeAssignmentCorrection(
     )
   } else if (action === 'remove') {
     parts.push('Quitó del turno')
+  }
+  const route = describeCorrectionRoute(details, shifts)
+  if (route) {
+    parts.push(route)
   }
   const oldIn = correctionTime(details.old_check_in_at)
   const oldOut = correctionTime(details.old_check_out_at)

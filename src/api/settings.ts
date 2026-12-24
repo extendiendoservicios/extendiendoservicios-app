@@ -731,3 +731,62 @@ export async function fetchSecurityEvents(
     createdAt: row.created_at,
   }))
 }
+
+/** Un turno tal como se muestra en el detalle de «Asignación corregida» (ADM-31). */
+export interface CorrectionShiftRef {
+  id: string
+  clientName: string | null
+  siteName: string | null
+  shiftDate: string
+  startTime: string
+  endTime: string | null
+  openEnded: boolean
+}
+
+const SHIFT_REFS_CHUNK = 100
+
+/**
+ * P45.2c (D-09): lee de `v_shifts_board` los turnos que nombra el detalle de
+ * los eventos «Asignación corregida» (origen y destino), sin cambiar la base.
+ * Una sola consulta (en tandas de 100 ids solo si hubiera muchísimos). Un
+ * turno eliminado o ilegible no vuelve: quien consume lo muestra como «un
+ * turno que ya no existe».
+ */
+export async function fetchCorrectionShiftRefs(
+  ids: string[],
+): Promise<CorrectionShiftRef[]> {
+  const unique = [...new Set(ids)]
+  const chunks: string[][] = []
+  for (let i = 0; i < unique.length; i += SHIFT_REFS_CHUNK) {
+    chunks.push(unique.slice(i, i + SHIFT_REFS_CHUNK))
+  }
+  const results = await Promise.all(
+    chunks.map(async (chunk) => {
+      const { data, error } = await supabase
+        .from('v_shifts_board')
+        .select(
+          'id, client_trade_name, client_legal_name, site_name, shift_date, start_time, end_time, open_ended, deleted_at',
+        )
+        .in('id', chunk)
+      if (error) {
+        throw fromPostgrestError(error)
+      }
+      return data ?? []
+    }),
+  )
+  return results.flat().flatMap((row) =>
+    row.id && row.shift_date && row.start_time && !row.deleted_at
+      ? [
+          {
+            id: row.id,
+            clientName: row.client_trade_name ?? row.client_legal_name,
+            siteName: row.site_name,
+            shiftDate: row.shift_date,
+            startTime: row.start_time,
+            endTime: row.end_time,
+            openEnded: row.open_ended ?? false,
+          },
+        ]
+      : [],
+  )
+}

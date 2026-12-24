@@ -17,7 +17,6 @@ import { Textarea } from '@/components/ui/textarea'
 import { isApiError } from '@/api/errors'
 import type { CancelMove } from '@/api/corrections'
 import type { ShiftDetailAssignment } from '@/api/assignments'
-import { todayInBuenosAires } from '@/features/employees/employeeLeaveStatus'
 import { useCancelShiftMutation } from '@/features/shifts/queries'
 import {
   draftToTarget,
@@ -97,9 +96,8 @@ function Content({
   } | null>(null)
 
   const people = peopleQuery.data?.assignments ?? []
-  const today = todayInBuenosAires()
   const rowOf = (id: string): RowState =>
-    rows[id] ?? { choice: 'free', draft: emptyTargetDraft(today) }
+    rows[id] ?? { choice: 'free', draft: emptyTargetDraft(shiftDate) }
 
   const reportRow = useCallback((id: string, report: RowReport) => {
     setReports((old) => {
@@ -164,7 +162,7 @@ function Content({
 
   return (
     <Dialog open onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-xl">
+      <DialogContent className="grid-cols-[minmax(0,1fr)] sm:max-w-xl">
         <DialogHeader>
           <DialogTitle>Cancelar turno</DialogTitle>
           <DialogDescription>
@@ -175,7 +173,7 @@ function Content({
           </DialogDescription>
         </DialogHeader>
 
-        <div className="flex flex-col gap-4">
+        <div className="flex min-w-0 flex-col gap-4">
           {peopleQuery.isLoading && <Skeleton className="h-16" />}
           {peopleQuery.isError && (
             <Alert variant="crit" role="alert">
@@ -197,7 +195,10 @@ function Content({
             </Alert>
           )}
           {people.length > 0 && (
-            <ul className="flex flex-col gap-3" aria-label="Personas asignadas">
+            <ul
+              className="flex min-w-0 flex-col gap-3"
+              aria-label="Personas asignadas"
+            >
               {people.map((person) => (
                 <PersonRow
                   key={person.id}
@@ -243,7 +244,7 @@ function Content({
           )}
         </div>
 
-        <DialogFooter>
+        <DialogFooter className="min-w-0 sm:flex-wrap">
           <Button
             type="button"
             variant="ghost"
@@ -254,6 +255,7 @@ function Content({
           </Button>
           <Button
             type="button"
+            className="h-auto min-h-9 max-w-full min-w-0 py-2 text-center whitespace-normal"
             variant="destructive"
             onClick={() => void handleConfirm()}
             disabled={!canConfirm}
@@ -312,7 +314,7 @@ function PersonRow({
     assignment.status === 'present' || assignment.status === 'finished'
 
   return (
-    <li className="flex flex-col gap-3 rounded-md border border-border p-3">
+    <li className="flex min-w-0 flex-col gap-3 rounded-md border border-border p-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <PersonCell id={assignment.employeeId} name={name} />
         <SegmentedControl

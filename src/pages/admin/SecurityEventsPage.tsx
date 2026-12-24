@@ -18,7 +18,10 @@ import { ConfigNav } from '@/features/settings/components/ConfigNav'
 import { OwnerOnlyNotice } from '@/features/settings/components/OwnerOnlyNotice'
 import { localDateToIsoDate } from '@/features/settings/dateOnly'
 import { canViewOwnerOnlyConfig } from '@/features/settings/permissions'
-import { useSecurityEventsQuery } from '@/features/settings/queries'
+import {
+  useCorrectionShiftsQuery,
+  useSecurityEventsQuery,
+} from '@/features/settings/queries'
 import {
   SECURITY_EVENT_TYPES,
   SECURITY_EVENT_TYPE_LABELS,
@@ -67,6 +70,28 @@ export default function SecurityEventsPage() {
     dateFrom: dateFrom ? localDateToIsoDate(dateFrom) : undefined,
     dateTo: dateTo ? localDateToIsoDate(dateTo) : undefined,
   })
+
+  // P45.2c: los turnos de origen y destino de las correcciones, en una sola
+  // consulta. Si falla, `shiftLookup` queda sin armar y el detalle sale como antes.
+  const correctionShiftIds = useMemo(
+    () =>
+      (securityEventsQuery.data ?? []).flatMap((event) =>
+        event.eventType === 'assignment_corrected' && event.details
+          ? [event.details.shift_id, event.details.target_shift_id].filter(
+              (id): id is string => typeof id === 'string' && id !== '',
+            )
+          : [],
+      ),
+    [securityEventsQuery.data],
+  )
+  const correctionShiftsQuery = useCorrectionShiftsQuery(correctionShiftIds)
+  const shiftLookup = useMemo(
+    () =>
+      correctionShiftsQuery.data
+        ? new Map(correctionShiftsQuery.data.map((shift) => [shift.id, shift]))
+        : undefined,
+    [correctionShiftsQuery.data],
+  )
 
   function handleClearFilters() {
     setEventType(ALL_EVENT_TYPES)
@@ -119,11 +144,18 @@ export default function SecurityEventsPage() {
     },
     {
       id: 'detail',
-      accessorFn: (row) => describeSecurityEventDetail(row)?.toLowerCase(),
+      accessorFn: (row) =>
+        describeSecurityEventDetail(row, shiftLookup)?.toLowerCase(),
       sortUndefined: 'last',
       header: 'Detalle',
       meta: { card: 'meta', cardLabel: 'Detalle' },
-      cell: ({ row }) => describeSecurityEventDetail(row.original) ?? '—',
+      // El texto largo se parte en renglones (en la tabla y en la tarjeta del
+      // celular, cuyo `dd` corta con puntos suspensivos): se lee entero.
+      cell: ({ row }) => (
+        <span className="block max-w-[32rem] whitespace-normal [overflow-wrap:anywhere]">
+          {describeSecurityEventDetail(row.original, shiftLookup) ?? '—'}
+        </span>
+      ),
     },
   ]
 

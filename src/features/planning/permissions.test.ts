@@ -83,4 +83,42 @@ describe('canCorrectAssignments y isCorrectionStatus (P45.2)', () => {
     expect(isCorrectionStatus('scheduled')).toBe(false)
     expect(isCorrectionStatus('assigned')).toBe(false)
   })
+
+  it('un turno sin cubrir o asignado cuyo horario ya empezó (nadie fichó) también se corrige', () => {
+    const now = new Date('2026-12-23T15:00:00Z')
+    const startsAt = '2026-12-23T11:00:00Z'
+    expect(isCorrectionStatus('scheduled', startsAt, now)).toBe(true)
+    expect(isCorrectionStatus('assigned', startsAt, now)).toBe(true)
+    // justo a la hora de inicio ya cuenta como empezado
+    expect(isCorrectionStatus('assigned', startsAt, new Date(startsAt))).toBe(
+      true,
+    )
+  })
+
+  it('antes de la hora de inicio siguen las acciones de hoy, y sin hora de inicio también', () => {
+    const now = new Date('2026-12-23T10:59:59Z')
+    expect(isCorrectionStatus('scheduled', '2026-12-23T11:00:00Z', now)).toBe(
+      false,
+    )
+    expect(isCorrectionStatus('assigned', '2099-01-01T11:00:00Z')).toBe(false)
+    expect(isCorrectionStatus('scheduled', null, now)).toBe(false)
+  })
+
+  it('la hora de inicio es un instante absoluto: no depende de la zona del dispositivo', () => {
+    // 08:00 en Argentina = 11:00 UTC; a las 10:59 UTC todavía no empezó.
+    expect(
+      isCorrectionStatus(
+        'assigned',
+        '2026-12-23T11:00:00Z',
+        new Date('2026-12-23T07:59:00-03:00'),
+      ),
+    ).toBe(false)
+    expect(
+      isCorrectionStatus(
+        'assigned',
+        '2026-12-23T11:00:00Z',
+        new Date('2026-12-23T08:01:00-03:00'),
+      ),
+    ).toBe(true)
+  })
 })

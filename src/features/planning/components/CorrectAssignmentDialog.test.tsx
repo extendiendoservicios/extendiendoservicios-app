@@ -33,15 +33,20 @@ vi.mock('../correctionQueries', () => ({
 }))
 vi.mock('./CorrectionTargetPicker', () => ({
   CorrectionTargetPicker: (props: {
-    draft: { shiftId: string | null }
+    draft: { shiftId: string | null; searchDate: string; date: string }
     onChange: (draft: object) => void
   }) => (
-    <button
-      type="button"
-      onClick={() => props.onChange({ ...props.draft, shiftId: 't1' })}
-    >
-      Elegir turno de prueba
-    </button>
+    <>
+      <p data-testid="fechas">
+        {props.draft.searchDate}|{props.draft.date}
+      </p>
+      <button
+        type="button"
+        onClick={() => props.onChange({ ...props.draft, shiftId: 't1' })}
+      >
+        Elegir turno de prueba
+      </button>
+    </>
   ),
 }))
 vi.mock('react-router', async (importOriginal) => ({
@@ -117,6 +122,7 @@ function renderDialog(onOpenChange = vi.fn()) {
       assignmentId="a1"
       employeeName="Ana Pérez"
       shiftId="s1"
+      shiftDate="2026-10-19"
       open
       onOpenChange={onOpenChange}
     />,
@@ -141,6 +147,13 @@ beforeEach(() => {
 })
 
 describe('CorrectAssignmentDialog', () => {
+  it('la fecha del turno existente y la del turno nuevo arrancan en la del turno original', () => {
+    renderDialog()
+    expect(screen.getByTestId('fechas')).toHaveTextContent(
+      '2026-10-19|2026-10-19',
+    )
+  })
+
   it('ofrece pasar a otro turno o quitar, con el motivo obligatorio', () => {
     renderDialog()
     expect(

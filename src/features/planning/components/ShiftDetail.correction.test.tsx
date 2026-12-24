@@ -154,6 +154,54 @@ describe('ShiftDetail: Corregir asignación (P45.2)', () => {
     ).toBeNull()
   })
 
+  it.each(['scheduled', 'assigned'])(
+    'un turno %s cuyo horario ya pasó sin que nadie fichara ofrece «Corregir asignación» en lugar de «Quitar»',
+    (status) => {
+      shiftState.data = makeShift(status, '2020-10-19T11:00:00Z')
+      renderDetail()
+      expect(
+        screen.getByRole('button', { name: 'Corregir asignación' }),
+      ).toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: 'Quitar' })).toBeNull()
+      expect(
+        screen.getByRole('button', { name: 'Franja propia' }),
+      ).toBeInTheDocument()
+    },
+  )
+
+  it('un turno ya pasado sin fichar no ofrece corregir a quien no tiene el permiso', () => {
+    shiftState.data = makeShift('assigned', '2020-10-19T11:00:00Z')
+    auth.roles = ['admin']
+    renderDetail()
+    expect(
+      screen.queryByRole('button', { name: 'Corregir asignación' }),
+    ).toBeNull()
+  })
+
+  it('un turno cancelado sin nadie no manda a «Asignar empleado», que ahí no existe', () => {
+    const shift = makeShift('cancelled')
+    shift.assignments = []
+    shiftState.data = shift
+    renderDetail()
+    expect(
+      screen.queryByRole('button', { name: 'Asignar empleado' }),
+    ).toBeNull()
+    expect(screen.queryByText(/Usá «Asignar empleado»/)).toBeNull()
+    expect(
+      screen.getByText('El turno está cancelado y nadie quedó asignado.'),
+    ).toBeInTheDocument()
+  })
+
+  it('un turno sin empezar y sin nadie sigue invitando a «Asignar empleado»', () => {
+    const shift = makeShift('scheduled', '2099-10-19T11:00:00Z')
+    shift.assignments = []
+    shiftState.data = shift
+    renderDetail()
+    expect(
+      screen.getByText('Usá «Asignar empleado» para cubrir este turno.'),
+    ).toBeInTheDocument()
+  })
+
   it('el administrador sin «Gestionar asistencia» no corrige; con la capacidad sí', () => {
     shiftState.data = makeShift('completed')
     auth.roles = ['admin']

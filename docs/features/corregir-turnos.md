@@ -4,14 +4,14 @@ Pantallas de la dirección y de los administradores con «Gestionar asistencia»
 
 ## Qué se puede hacer
 
-- **Corregir la asignación de una persona** en un turno en curso, finalizado o cancelado: pasarla a otro turno o quitarla del turno, sin límite de antigüedad. En los turnos que todavía no empezaron siguen «Franja propia» y «Quitar» de siempre.
+- **Corregir la asignación de una persona** en un turno en curso, finalizado o cancelado, o en uno «sin cubrir»/«asignado» cuyo horario ya empezó sin que nadie fichara (P45.2c; `isCorrectionStatus(status, startsAt)` compara con `v_shifts_board.starts_at`, que el servidor calcula en hora de Argentina, no la del dispositivo; `correct_assignment` acepta ese origen porque solo rechaza el turno cancelado como destino): pasarla a otro turno o quitarla del turno, sin límite de antigüedad. En los turnos que todavía no empezaron siguen «Franja propia» y «Quitar» de siempre.
 - **Cancelar un turno** decidiendo qué pasa con cada persona asignada: «Dejar libre» (lo de hoy, por omisión) o «Pasar a otro turno».
 
 Nada se borra: la asignación queda quitada con su motivo, quién y cuándo, y conserva sus fichajes como historia. Deja de sumar horas, de figurar en las planillas y de ocupar el horario de la persona.
 
 ## Pantallas
 
-- `ShiftDetail` (ADM-06): en un turno en curso, finalizado o cancelado cada persona tiene **«Corregir asignación»**. En un turno en curso reemplaza a «Quitar» (que está incluido en el diálogo, como «Quitar del turno»), para no dejar dos botones casi iguales; «Franja propia» se conserva. Un turno cancelado muestra a sus personas con la acción. Permiso: `canCorrectAssignments` (dueño, o administrador con `manage_attendance`); los coordinadores no corrigen.
+- `ShiftDetail` (ADM-06): en un turno en curso, finalizado o cancelado cada persona tiene **«Corregir asignación»**. En un turno en curso, o ya empezado sin fichajes, reemplaza a «Quitar» (que está incluido en el diálogo, como «Quitar del turno»), para no dejar dos botones casi iguales; «Franja propia» se conserva. Un turno cancelado muestra a sus personas con la acción. Permiso: `canCorrectAssignments` (dueño, o administrador con `manage_attendance`); los coordinadores no corrigen.
 - `CorrectAssignmentDialog`: «Pasar a otro turno» o «Quitar del turno», con motivo obligatorio. Antes de confirmar muestra lo que dice la vista previa del servidor:
   - dotación completa del destino: ofrece **aumentarla en uno** y no deja confirmar sin aceptarlo;
   - choque de horario (con enlace «Ver turno») o licencia que bloquea (destinos futuros): lo dice y bloquea; en un destino pasado la licencia solo avisa;
@@ -41,3 +41,9 @@ Nada se borra: la asignación queda quitada con su motivo, quién y cuándo, y c
 
 - Al cancelar y pasar a varias personas a un mismo turno nuevo, cada una carga su destino por separado; el servidor las junta en un solo turno solo si los datos del turno nuevo son idénticos.
 - El selector de turno existente busca por fecha (un día a la vez) sobre `v_shifts_board`.
+
+## Ajustes de P45.2c
+
+- La fecha del turno existente y la del turno nuevo arrancan en la fecha del turno original (`shiftDate`), no en hoy, tanto en «Corregir asignación» como en «Pasar a otro turno» al cancelar.
+- Los diálogos no se ensanchan: la grilla del contenido es `minmax(0, 1fr)`, los bloques llevan `min-w-0` y el botón de confirmar parte el texto en renglones.
+- Eventos de seguridad (ADM-31): el detalle de «Asignación corregida» dice de qué turno salió la persona y a cuál pasó («De Clínica del Parque · Olivos, mié 6 ene 09:30–12:30, a …»). Se resuelve con una sola lectura de `v_shifts_board` por los ids `shift_id` y `target_shift_id` de las filas cargadas (`fetchCorrectionShiftRefs`); un turno que ya no se puede leer sale como «un turno que ya no existe» y, si la consulta falla, el detalle queda como antes. El texto largo se parte en renglones en la tabla y en la tarjeta del celular.
