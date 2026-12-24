@@ -108,7 +108,7 @@ test.describe('AJ-02 · vencimiento de «En camino» en la planilla', () => {
           await expect(fila).toHaveClass(/bg-warning-bg/)
         })
 
-        await test.step('«Requiere atención»: los dos vencidos son alerta; los vigentes no', async () => {
+        await test.step('«Requiere atención»: los dos vencidos son alerta; la vigente que llega después del inicio, «En camino» amarilla (P32, D-09); la de gracia, ninguna', async () => {
           const atencion = page.getByRole('region', {
             name: 'Requiere atención',
           })
@@ -122,13 +122,18 @@ test.describe('AJ-02 · vencimiento de «En camino» en la planilla', () => {
           })
           await expect(alertaTarde).toBeVisible()
           await expect(alertaTarde).toHaveClass(/bg-warning-bg/)
-          for (const vigente of ['empleado3', 'empleado4'] as const) {
-            await expect(
-              atencion.getByRole('listitem').filter({
-                hasText: nombreDe(vigente),
-              }),
-            ).toHaveCount(0)
-          }
+          // Inicio hace 30 min y llega dentro de 5: llega después del inicio y todavía no pasó.
+          const alertaEnCamino = atencion.getByRole('listitem').filter({
+            hasText: `${nombreDe('empleado3')} · En camino · llega`,
+          })
+          await expect(alertaEnCamino).toHaveCount(1)
+          await expect(alertaEnCamino).toHaveClass(/bg-warning-bg/)
+          // Debía llegar hace 5 min (después del inicio, ya pasó): sin alerta de «En camino».
+          await expect(
+            atencion.getByRole('listitem').filter({
+              hasText: nombreDe('empleado4'),
+            }),
+          ).toHaveCount(0)
         })
 
         await test.step('ETA vigente con el inicio pasado (en el futuro o dentro de los 15 min de gracia): sigue «En camino» celeste', async () => {

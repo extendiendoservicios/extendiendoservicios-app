@@ -136,7 +136,9 @@ test.describe('observaciones del calendario del empleado (D-08)', () => {
             )
             await abrirMenu(page, DIA, 'observación corregida')
             await page.getByRole('menuitem', { name: 'Cambiar color' }).click()
-            await page.getByRole('menuitem', { name: 'Violeta' }).click()
+            await page
+              .getByRole('menuitem', { name: 'Violeta', exact: true })
+              .click()
             await expect(
               page.getByText('Cambiamos el color de la observación.'),
             ).toBeVisible()
@@ -188,7 +190,9 @@ test.describe('observaciones del calendario del empleado (D-08)', () => {
           await agregar(page, DIA, 'e2e-aparece en la impresión')
           await abrirMenu(page, DIA, 'aparece en la impresión')
           await page.getByRole('menuitem', { name: 'Cambiar color' }).click()
-          await page.getByRole('menuitem', { name: 'Naranja' }).click()
+          await page
+            .getByRole('menuitem', { name: 'Naranja', exact: true })
+            .click()
           await expect(
             page.getByText('Cambiamos el color de la observación.'),
           ).toBeVisible()

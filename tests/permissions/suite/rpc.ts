@@ -1146,6 +1146,42 @@ export const CASOS_RPC: CasoRpc[] = [
     { cubre: ['RB-A04', 'RB-A08', 'RB-X02', 'CB-17', 'OH-09'] },
   ),
 
+  // --- Recarga de tareas en lote, «Mis servicios» y turnos del coordinador (0089, P32) ------------
+  // Recargar las tareas de los turnos próximos pide `edit_checklists` (dueño y administrador con
+  // todas las capacidades); con un cliente inexistente pasan la puerta y reciben CLIENT_NOT_FOUND sin
+  // tocar nada. `get_my_services` no tiene puerta de rol (la vista que lee aplica la RLS): con un
+  // período al revés cualquier persona con sesión recibe INVALID_DATE_RANGE; `get_supervisor_shifts`
+  // es del rol coordinador (el doble rol incluido).
+  caso(
+    'count_outdated_template_shifts',
+    () => ({ p_client_id: U }),
+    conCapacidad('CLIENT_NOT_FOUND'),
+    { cubre: ['RB-A05', 'RB-X02', 'CB-17', 'OJ-01'] },
+  ),
+  caso(
+    'reload_template_shift_tasks',
+    () => ({ p_client_id: U }),
+    conCapacidad('CLIENT_NOT_FOUND'),
+    { cubre: ['RB-A05', 'RB-X02', 'CB-17', 'OJ-01'] },
+  ),
+  caso(
+    'get_my_services',
+    () => ({ p_from: '2099-01-02', p_to: '2099-01-01' }),
+    {
+      empleado: 'INVALID_DATE_RANGE',
+      supervisor: 'INVALID_DATE_RANGE',
+      dual: 'INVALID_DATE_RANGE',
+      ...admins('INVALID_DATE_RANGE'),
+    },
+    { cubre: ['RB-E02', 'RB-X02', 'OJ-03'] },
+  ),
+  caso(
+    'get_supervisor_shifts',
+    () => ({ p_from: '2099-01-02', p_to: '2099-01-01' }),
+    { supervisor: 'INVALID_DATE_RANGE', dual: 'INVALID_DATE_RANGE' },
+    { cubre: ['RB-S02', 'RB-X02', 'OJ-03'] },
+  ),
+
   // --- Uso exclusivo de `service_role` (nadie con sesión las puede llamar) ----------------------
   // `admin_create_user_records` y `admin_find_orphan_account` las cierra `revoke all` (0035/0036);
   // la 0049 agrega el `revoke execute` explícito que el inventario estático busca.

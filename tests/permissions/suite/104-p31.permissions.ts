@@ -410,7 +410,7 @@ describe('lote P31.1 (0088): permisos de lo nuevo con datos reales', () => {
         codigo(await llamar(dueno, 'save_employee_calendar_note', args(extra)))
       expect(await caso({ p_body: '   ' })).toBe('INVALID_NOTE_BODY')
       expect(await caso({ p_body: 'x'.repeat(501) })).toBe('INVALID_NOTE_BODY')
-      expect(await caso({ p_color: 12 })).toBe('INVALID_COLOR')
+      expect(await caso({ p_color: 32 })).toBe('INVALID_COLOR')
       expect(await caso({ p_color: -1 })).toBe('INVALID_COLOR')
       expect(await caso({ p_date: null })).toBe('INVALID_DATE')
       expect(await caso({ p_employee_id: INEXISTENTE })).toBe(

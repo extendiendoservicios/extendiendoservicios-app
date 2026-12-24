@@ -5,6 +5,7 @@ import {
 } from '../../fixtures/dates.ts'
 import { MISSING_ENV_MESSAGE, readE2eEnv } from '../../fixtures/env.ts'
 import { storageStatePath } from '../../fixtures/sessions.ts'
+import { hayCanalSql, MOTIVO_SIN_CANAL_SQL } from '../../fixtures/sql.ts'
 import { cubre } from '../../fixtures/trace.ts'
 import {
   of05bDotacionYDia,
@@ -54,6 +55,7 @@ test.describe('OF-22 · hojas imprimibles con cierre automático (390 px)', () =
     'detalle de asistencia de la persona',
     cubre('RB-A06', 'OF-22'),
     async ({ page }) => {
+      test.skip(!hayCanalSql(), MOTIVO_SIN_CANAL_SQL)
       test.setTimeout(240_000)
       await of22DetalleDeAsistencia(page)
     },
@@ -63,6 +65,7 @@ test.describe('OF-22 · hojas imprimibles con cierre automático (390 px)', () =
     'resumen de servicios del cliente',
     cubre('RB-A06', 'OF-22'),
     async ({ page }) => {
+      test.skip(!hayCanalSql(), MOTIVO_SIN_CANAL_SQL)
       test.setTimeout(240_000)
       await of22ResumenDelCliente(page)
     },

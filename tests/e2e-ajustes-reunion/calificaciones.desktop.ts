@@ -124,24 +124,24 @@ test(
           const textos = await filas.allTextContents()
           return textos.map((texto) => /Empleado([123])/.exec(texto)![1])
         }
+        // `aria-sort` y el orden de las filas se esperan solos: no se leen justo después del clic.
         await encabezado.getByRole('button').click()
-        const sentido = await encabezado.getAttribute('aria-sort')
-        expect(['ascending', 'descending']).toContain(sentido)
-        const primero = await orden()
+        await expect(encabezado).toHaveAttribute(
+          'aria-sort',
+          /^(ascending|descending)$/,
+        )
+        const sentido = (await encabezado.getAttribute('aria-sort')) as
+          'ascending' | 'descending'
+        const sentidoOpuesto =
+          sentido === 'ascending' ? 'descending' : 'ascending'
+        const ordenEsperado = (de: 'ascending' | 'descending') =>
+          de === 'descending' ? ['1', '2', '3'] : ['3', '2', '1']
+        await expect.poll(orden).toEqual(ordenEsperado(sentido))
         await encabezado.getByRole('button').click()
-        const sentidoOpuesto = await encabezado.getAttribute('aria-sort')
-        expect(sentidoOpuesto).not.toBe(sentido)
-        const segundo = await orden()
+        await expect(encabezado).toHaveAttribute('aria-sort', sentidoOpuesto)
+        await expect.poll(orden).toEqual(ordenEsperado(sentidoOpuesto))
 
-        // Los tres, de mayor a menor: 1 (4,3), 2 (2,0) y 3 (sin calificaciones).
-        const descendente = sentido === 'descending' ? primero : segundo
-        const ascendente = sentido === 'descending' ? segundo : primero
-        expect(descendente.filter((n) => n !== undefined)).toEqual([
-          '1',
-          '2',
-          '3',
-        ])
-        expect(ascendente).toEqual(['3', '2', '1'])
+        // De mayor a menor: 1 (4,3), 2 (2,0) y 3 (sin calificaciones); al revés, 3, 2 y 1.
       })
 
       await test.step('ficha: tercera línea con estrellas, promedio y cantidad', async () => {

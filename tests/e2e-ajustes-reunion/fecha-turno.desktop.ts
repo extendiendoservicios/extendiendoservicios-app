@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { nombreDe } from '../fixtures/accounts.ts'
+import { FIXED_ACCOUNTS } from '../fixtures/accounts.ts'
 import { expectHint } from '../fixtures/api.ts'
 import { daysFromToday, FRANJAS } from '../fixtures/dates.ts'
 import { MISSING_ENV_MESSAGE, readE2eEnv } from '../fixtures/env.ts'
@@ -161,7 +161,10 @@ test.describe('fecha editable del turno (ADM-07)', () => {
           if (await mover.isVisible()) await mover.click()
           await expect(errorLicencia).toBeVisible({ timeout: 3_000 })
         }).toPass({ timeout: 20_000 })
-        await expect(errorLicencia).toContainText(nombreDe('empleado2'))
+        // 0082 (OF-08): «<apellido> tiene licencia (<motivo>) el dd/mm.»
+        await expect(errorLicencia).toContainText(
+          `${FIXED_ACCOUNTS.empleado2.lastName} tiene licencia`,
+        )
         await expect(page).toHaveURL(/\/editar/)
 
         const { data } = await sc.db

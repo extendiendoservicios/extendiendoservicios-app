@@ -209,7 +209,8 @@ test.describe('licencias que bloquean (ADM-17, ADM-07, ADM-08, SUP-02)', () => {
           p_employee_id: readId('empleado3'),
         })
         expectHint(respuesta, 'ON_LEAVE')
-        expect(respuesta.error?.message).toContain('de licencia')
+        // 0082: «<nombre> tiene licencia (<motivo>) el dd/mm.»
+        expect(respuesta.error?.message).toContain('tiene licencia')
         const { data } = await sc.db
           .from('assignments')
           .select('id')
@@ -371,7 +372,7 @@ test.describe('imprimible «Licencias y ausencias» (ADM-17)', () => {
           ).toHaveCount(2)
         })
 
-        await test.step('mide 210 mm, alto múltiplo de 297 mm, firmas enteras y columnas cortas de un renglón', async () => {
+        await test.step('mide 297 mm (A4 horizontal, OD-18), alto múltiplo de 210 mm, firmas enteras y columnas cortas de un renglón', async () => {
           await expect(page.getByTestId('print-sheet')).toBeVisible()
           const medida = await medirHoja(page)
           expectHojaA4(medida)
