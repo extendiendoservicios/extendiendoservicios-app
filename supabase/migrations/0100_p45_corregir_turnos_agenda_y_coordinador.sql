@@ -2530,7 +2530,7 @@ end;
 $$;
 
 comment on function public.get_coordinator_employees() is
-  'Listado de empleados activos para el coordinador (0100, P45, D-21). Solo rol supervisor (FORBIDDEN si no). Incluye a quienes tienen rol empleado o coordinador, activos y no dados de baja; no incluye a quienes tienen rol de dueño o administrador. Devuelve profile_id, first_name, last_name, employee_number (legajo), avatar_path (la foto: ver la política del bucket avatars) e is_coordinator, ordenado por legajo. No entrega teléfono, DNI, domicilio ni ningún otro dato personal y no abre las políticas de employees.';
+  'Listado de empleados activos para el coordinador (0100, P45, D-21). Solo rol supervisor (FORBIDDEN si no). Incluye a quienes tienen rol empleado o coordinador, activos y no dados de baja; no incluye a quienes tienen rol de dueño o administrador. Devuelve profile_id, first_name, last_name, employee_number (legajo), avatar_path (la foto: la lee con la política avatars_select_coordinator del bucket avatars) e is_coordinator, ordenado por legajo. No entrega teléfono, DNI, domicilio ni ningún otro dato personal y no abre las políticas de employees.';
 
 revoke execute on function public.get_coordinator_employees() from public, anon;
 grant execute on function public.get_coordinator_employees() to authenticated;
@@ -2642,4 +2642,38 @@ comment on function public.get_coordinator_employee_calendar(uuid, date, date) i
 
 revoke execute on function public.get_coordinator_employee_calendar(uuid, date, date) from public, anon;
 grant execute on function public.get_coordinator_employee_calendar(uuid, date, date) to authenticated;
+
+-- Foto de las personas del listado (D-21): avatars_select_own_or_admin (0030) solo deja listar la
+-- propia carpeta y, a owner/admin, todas; el coordinador necesita poder consultar la foto de quienes
+-- ve en «Empleados». Función auxiliar propia: exige el rol supervisor y solo responde true/false
+-- para el primer segmento de la ruta (una carpeta que no es uuid da false, sin castear a ciegas).
+-- coordinator_visible_employee sigue sin grant: esta es la única puerta y no devuelve datos.
+create function app.coordinator_can_see_avatar_folder(p_folder text)
+returns boolean
+language sql
+stable
+security definer
+set search_path = public, app, pg_temp
+as $$
+  select app.has_role('supervisor')
+    and p_folder ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+    and app.coordinator_visible_employee(
+      case when p_folder ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+           then p_folder::uuid end
+    );
+$$;
+
+comment on function app.coordinator_can_see_avatar_folder(text) is
+  'Uso de la política avatars_select_coordinator (0100, P45, D-21): true si quien consulta es coordinador y la carpeta (primer segmento de la ruta) es el id de una persona del listado de get_coordinator_employees. Una carpeta que no es uuid da false.';
+
+revoke execute on function app.coordinator_can_see_avatar_folder(text) from public, anon;
+grant execute on function app.coordinator_can_see_avatar_folder(text) to authenticated;
+
+create policy avatars_select_coordinator
+  on storage.objects for select to authenticated
+  using (
+    bucket_id = 'avatars'
+    and (select app.has_role('supervisor'))
+    and app.coordinator_can_see_avatar_folder((storage.foldername(name))[1])
+  );
 

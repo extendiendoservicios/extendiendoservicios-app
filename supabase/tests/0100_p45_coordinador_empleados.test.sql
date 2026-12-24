@@ -65,7 +65,7 @@ grant execute on function tests_0100c.err(text) to authenticated, anon;
 create temporary table r (k text primary key, v jsonb) on commit drop;
 grant all on r to authenticated;
 
-select plan(41);
+select plan(55);
 
 -- Fixtures -------------------------------------------------------------------------------------
 
@@ -134,6 +134,17 @@ insert into public.employee_leaves (id, employee_id, starts_on, ends_on, reason)
   ('f100c000-0000-0000-0000-000000000303', 'f100c000-0000-0000-0000-0000000000a1', '2199-03-01', '2199-03-05', 'Fuera de período'),
   ('f100c000-0000-0000-0000-000000000304', 'f100c000-0000-0000-0000-0000000000a1', '2199-05-26', '2199-05-26', 'Dada de baja');
 update public.employee_leaves set deleted_at = now() where id = 'f100c000-0000-0000-0000-000000000304';
+
+insert into storage.objects (bucket_id, name, owner_id) values
+  ('avatars', 'f100c000-0000-0000-0000-0000000000a1/ana.jpg', null),
+  ('avatars', 'f100c000-0000-0000-0000-0000000000a2/beto.jpg', null),
+  ('avatars', 'f100c000-0000-0000-0000-0000000000a3/admin-empleada.jpg', null),
+  ('avatars', 'f100c000-0000-0000-0000-000000000081/owner.jpg', null),
+  ('avatars', 'f100c000-0000-0000-0000-000000000082/admin.jpg', null),
+  ('avatars', 'f100c000-0000-0000-0000-000000000091/propia.jpg', null),
+  ('avatars', 'f100c000-0000-0000-0000-000000000092/otro-coord.jpg', null),
+  ('avatars', 'carpeta-no-uuid-0100c/x.jpg', null),
+  ('avatars', 'suelto-0100c.jpg', null);
 
 -- Estructura -----------------------------------------------------------------------------------
 
@@ -205,6 +216,31 @@ select is((select count(*)::int from public.employees where profile_id = 'f100c0
 select is((select count(*)::int from public.employee_leaves where employee_id = 'f100c000-0000-0000-0000-0000000000a1'), 0, 'no lee employee_leaves');
 select is((select count(*)::int from public.shifts where id = 'f100c000-0000-0000-0000-000000000101'), 0, 'no lee turnos que no supervisa');
 select is((select count(*)::int from public.assignments where employee_id = 'f100c000-0000-0000-0000-0000000000a1'), 0, 'no lee asignaciones ajenas');
+set local role postgres;
+
+-- Fotos de Storage (política avatars_select_coordinator) ---------------------------------------------------------
+
+select ok(not has_function_privilege('authenticated', 'app.coordinator_visible_employee(uuid)', 'execute'), 'coordinator_visible_employee sigue sin grant');
+
+select tests_0100c.as_user('test-db0100c-sup@example.com');
+select is((select count(*)::int from storage.objects where bucket_id = 'avatars' and name = 'f100c000-0000-0000-0000-0000000000a1/ana.jpg'), 1, 'el coordinador ve la foto de una empleada activa del listado');
+select is((select count(*)::int from storage.objects where bucket_id = 'avatars' and name = 'f100c000-0000-0000-0000-000000000092/otro-coord.jpg'), 1, 'y la de otro coordinador del listado');
+select is((select count(*)::int from storage.objects where bucket_id = 'avatars' and name = 'f100c000-0000-0000-0000-000000000091/propia.jpg'), 1, 'y la propia (política existente)');
+select is((select count(*)::int from storage.objects where bucket_id = 'avatars' and name = 'f100c000-0000-0000-0000-000000000081/owner.jpg'), 0, 'no ve la foto de la dirección');
+select is((select count(*)::int from storage.objects where bucket_id = 'avatars' and name = 'f100c000-0000-0000-0000-000000000082/admin.jpg'), 0, 'ni la de la administración');
+select is((select count(*)::int from storage.objects where bucket_id = 'avatars' and name = 'f100c000-0000-0000-0000-0000000000a3/admin-empleada.jpg'), 0, 'ni la de quien tiene rol de administrador y de empleado');
+select is((select count(*)::int from storage.objects where bucket_id = 'avatars' and name = 'f100c000-0000-0000-0000-0000000000a2/beto.jpg'), 0, 'ni la de una baja');
+select is(tests_0100c.err($$ select count(*) from storage.objects where bucket_id = 'avatars' $$) is null, true, 'una carpeta que no es uuid no hace fallar la consulta');
+select is((select count(*)::int from storage.objects where bucket_id = 'avatars' and name in ('carpeta-no-uuid-0100c/x.jpg', 'suelto-0100c.jpg')), 0, 'y no se ve');
+select isnt(tests_0100c.err($$ insert into storage.objects (bucket_id, name) values ('avatars', 'f100c000-0000-0000-0000-0000000000a1/nueva.jpg') $$), null, 'no puede subir una foto a la carpeta de otra persona');
+select tests_0100c.err($$ delete from storage.objects where bucket_id = 'avatars' and name = 'f100c000-0000-0000-0000-0000000000a1/ana.jpg' $$);
+set local role postgres;
+select is((select count(*)::int from storage.objects where bucket_id = 'avatars' and name = 'f100c000-0000-0000-0000-0000000000a1/ana.jpg'), 1, 'ni borrar la foto de otra persona');
+
+select tests_0100c.as_user('test-db0100c-e1@example.com');
+select is((select count(*)::int from storage.objects where bucket_id = 'avatars' and name = 'f100c000-0000-0000-0000-0000000000a3/admin-empleada.jpg' or name = 'f100c000-0000-0000-0000-000000000092/otro-coord.jpg'), 0, 'un empleado no ve fotos ajenas');
+set local role anon;
+select is((select count(*)::int from storage.objects where bucket_id = 'avatars' and name like 'f100c000-%'), 0, 'anon no ve ninguna');
 set local role postgres;
 
 select * from finish();
