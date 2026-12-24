@@ -32,6 +32,7 @@ export const SECURITY_EVENT_TYPE_LABELS: Record<SecurityEventType, string> = {
   credentials_viewed: 'Contraseña consultada por administración',
   password_changed_by_user: 'Contraseña cambiada por la propia persona',
   record_deleted: 'Registro eliminado',
+  assignment_corrected: 'Asignación corregida',
 }
 
 export const SECURITY_EVENT_TYPES: SecurityEventType[] = [
